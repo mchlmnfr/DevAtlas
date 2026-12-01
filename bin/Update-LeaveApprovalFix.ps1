@@ -117,7 +117,9 @@ foreach ($relative in @('lib/DailyLogs.php', 'app/Views/leaves/index.php')) {
 
 $release = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText((Join-Path $payload 'release.json')))
 if ($release.id -ne '2026-12-01.31') { throw 'The release payload is invalid. No files have been changed.' }
-$history = @(ConvertFrom-Json -InputObject $originals['docs/releases.json'])
+# Windows PowerShell emits a JSON array as one pipeline object. Assign directly
+# so it does not become an array nested inside another array.
+$history = ConvertFrom-Json -InputObject $originals['docs/releases.json']
 if (-not @($history | Where-Object { $_.id -eq $release.id }).Count) {
     $history = @($release) + $history
     $history = @($history | Sort-Object -Property @{ Expression = { [int]$_.order }; Descending = $true })
