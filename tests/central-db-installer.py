@@ -49,12 +49,14 @@ $allowed=['reviewer_user_id','log_id'];
         p=base/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text,encoding='utf-8')
     return files
 
-def run(base):
-    return subprocess.run([PWSH,'-NoProfile','-File',str(ROOT/'bin/Update-CentralDb.ps1'),'-ProjectPath',str(base),'-PatchPath',str(ROOT),'-PhpPath',PHP,'-SkipMigration'],capture_output=True,text=True)
+def run(base, explicit_patch=True):
+    command=[PWSH,'-NoProfile','-File',str(ROOT/'bin/Update-CentralDb.ps1'),'-ProjectPath',str(base),'-PhpPath',PHP,'-SkipMigration']
+    if explicit_patch: command += ['-PatchPath',str(ROOT)]
+    return subprocess.run(command,cwd=base.parent,capture_output=True,text=True)
 
 with tempfile.TemporaryDirectory(prefix='centraldb-installer-') as work:
     project=Path(work)/'project'; originals=fixture(project)
-    r=run(project); check(r.returncode==0,'Installer applies to customized anchors: '+r.stderr[-1000:])
+    r=run(project,explicit_patch=False); check(r.returncode==0,'Installer discovers its patch folder without -PatchPath, from another working directory: '+r.stderr[-1000:])
     check('centraldb' in (project/'lib/Permissions.php').read_text(),'Capabilities and explicit action mapping inserted')
     check('CentraldbController::Index' in (project/'app/Config/Routes.php').read_text(),'Both route conventions added')
     for name in ['assets/js/leaves.js','app/Controllers/LeavesController.php']:
@@ -65,6 +67,8 @@ with tempfile.TemporaryDirectory(prefix='centraldb-installer-') as work:
     after={str(p.relative_to(project)):p.read_bytes() for p in project.rglob('*') if p.is_file() and 'backups' not in p.parts}
     r=run(project);check(r.returncode==0,'Installer reruns without error: '+r.stderr[-1000:])
     check(all((project/name).read_bytes()==data for name,data in after.items()),'Installer is idempotent')
+    r=run(project,explicit_patch=False)
+    check(r.returncode==0 and all((project/name).read_bytes()==data for name,data in after.items()),'Default patch-folder discovery also supports repeat installation')
     backups=list((project/'writable/backups').glob('centraldb-*'))
     check(len(backups)==1 and (backups[0]/'lib/Permissions.php').read_text()==originals['lib/Permissions.php'],'Original shared files backed up outside public paths')
     bad=Path(work)/'malformed-history';fixture(bad);(bad/'docs/releases.json').write_text('[[{"order":[1,2]}]]')

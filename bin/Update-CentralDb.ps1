@@ -2,11 +2,23 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$ProjectPath,
-    [string]$PatchPath = (Split-Path -Parent $PSScriptRoot),
+    [string]$PatchPath,
     [string]$PhpPath,
     [switch]$SkipMigration
 )
 $ErrorActionPreference = 'Stop'
+# Resolve automatic script paths after parameter binding. Windows PowerShell can
+# evaluate parameter defaults before $PSScriptRoot is populated.
+if ([string]::IsNullOrWhiteSpace($PatchPath)) {
+    $scriptDirectory = $PSScriptRoot
+    if ([string]::IsNullOrWhiteSpace($scriptDirectory)) {
+        $scriptFile = $PSCommandPath
+        if ([string]::IsNullOrWhiteSpace($scriptFile)) { $scriptFile = $MyInvocation.MyCommand.Path }
+        if ([string]::IsNullOrWhiteSpace($scriptFile)) { throw 'Cannot locate the patch folder. Pass -PatchPath with the full extracted patch folder path.' }
+        $scriptDirectory = Split-Path -Parent $scriptFile
+    }
+    $PatchPath = Split-Path -Parent $scriptDirectory
+}
 $project = (Resolve-Path -LiteralPath $ProjectPath).Path
 $patch = (Resolve-Path -LiteralPath $PatchPath).Path
 if ($project -eq $patch) { throw 'Extract the patch to a separate folder first, then point -ProjectPath at your existing installation.' }

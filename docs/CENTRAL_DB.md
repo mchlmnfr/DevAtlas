@@ -24,6 +24,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File 'C:\path\to\patch\bin\Update
 
 Use `-PhpPath 'C:\actual\php.exe'` if discovery cannot find PHP. The patch installer backs up changed files, validates PHP syntax, inserts shared integration blocks in place, preserves existing release entries and runs the PostgreSQL migration. It supports Windows PowerShell 5.1 and PowerShell 7. It never overwrites unrelated leave/calendar/approval files. Review its backup location. Restart Apache through WAMP and press Ctrl+F5 after installation if opcode/browser caching retains old assets. Do not copy full shared files over a customized installation; use the patch installer.
 
+If an older ZIP fails at `Split-Path -Parent $PSScriptRoot` during parameter binding, use the corrected installer or pass `-PatchPath 'C:\full\path\to\extracted-patch'` explicitly. The corrected installer resolves its own folder in the script body, after parameter binding, so it also works from another working directory.
+
 The migration is repeatable and preserves existing permission decisions. Administrators have initial access. All other roles start denied. Grant **View**, **Create**, **Edit**, **Export** and/or **Review** through Roles & Permissions. Role changes made later use the existing role matrix. No new module is exposed by default to personnel.
 
 ## Operating workflow
