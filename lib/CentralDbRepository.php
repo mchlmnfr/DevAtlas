@@ -69,20 +69,20 @@ final class CentralDbRepository
         $r=$this->One("SELECT e.export_id,e.created_at,i.imported_at,i.imported_by,i.payload FROM centraldb_exports e JOIN centraldb_imports i ON i.export_id=e.export_id WHERE e.mode='snapshot' AND e.status='snapshot_imported' ORDER BY i.imported_at DESC,i.import_id DESC LIMIT 1");
         return $r?self::Decode($r):null;
     }
-    private function ExistingMaster(array $doc): void
+    /** Offline lookup is evidence only; absence cannot establish live nonexistence. */
+    public function Lookup(int $actor,string $code): array
     {
-        $code=$doc['report']['existing_report_code'];
-        if ($code===null) return;
+        $this->Gate($actor,'view'); CentralDbValidator::Code($code,'RPT');
         $snapshot=$this->LatestSnapshot();
-        foreach ($snapshot['payload']['data']['reports']??[] as $r) if ($r['code']===$code) return;
-        // A committed imported result also supplies an authoritative master code.
+        foreach ($snapshot['payload']['data']['reports']??[] as $r) if ($r['code']===$code)
+            return ['code'=>$code,'status'=>'snapshot','name'=>$r['name'],'recorded_at'=>$snapshot['imported_at'],'message'=>'Found in an imported snapshot. SSMS will recheck the actual master table.'];
         $r=$this->One("SELECT 1 FROM centraldb_exports e JOIN centraldb_imports i ON i.export_id=e.export_id WHERE e.mode='commit' AND e.status='committed' AND i.payload->'data'->'report'->>'code'=?",[$code]);
-        if (!$r) throw new DomainException('Import a metadata snapshot or confirmed commit result containing this master code first.');
+        return ['code'=>$code,'status'=>$r?'confirmed_import':'unverified','message'=>$r?'Found in imported commit evidence. SSMS will recheck the actual master table.':'Not verified in imported metadata. The downloaded script will check consol_data and stop if the report does not exist.'];
     }
     public function Save(int $actor,array $data): array
     {
         $id=(int)($data['draft_id']??0); $this->Gate($actor,$id?'edit':'create');
-        $doc=CentralDbValidator::Document($data['document']??[]); $this->ExistingMaster($doc);
+        $doc=CentralDbValidator::Document($data['document']??[]);
         $hash=CentralDbValidator::Hash($doc);
         return $this->Atomic(function() use($actor,$data,$id,$doc,$hash) {
             $title=$doc['report']['report_name']??$doc['report']['existing_report_code'];
@@ -151,7 +151,6 @@ final class CentralDbRepository
                 unset($old['sql_text']); return self::Decode($old);
             }
             if ($draft) {
-                $this->ExistingMaster($draft['document']);
                 if ($sync) CentralDbValidator::Synchronization($draft['document']);
                 if ($this->One("SELECT 1 FROM centraldb_exports WHERE draft_id=? AND mode='commit' AND status IN('generated','committed')",[$draft['draft_id']])) throw new DomainException('This draft has an unresolved or confirmed commit export. Reconcile its result; create a separate draft for subsequent changes.');
             } elseif ($sync) throw new InvalidArgumentException('Snapshot exports cannot synchronize columns.');
@@ -205,7 +204,10 @@ final class CentralDbRepository
                 $v=$this->Version($actor,(int)$e['draft_id'],(int)$e['draft_version']);
                 if ($v['document_hash']!==$e['document_hash']) throw new DomainException('Export does not match the stored draft version.');
                 $s=$header['status']??'';
-                if ($s==='FAILED') { if (empty($header['error_number'])) throw new InvalidArgumentException('Failed results require an SQL Server error number.'); $status='failed'; }
+                if ($s==='REPORT_NOT_FOUND') {
+                    if ($v['document']['report']['existing_report_code']===null || $payload['data']) throw new InvalidArgumentException('Invalid missing-report result.');
+                    $status='failed';
+                } elseif ($s==='FAILED') { if (empty($header['error_number'])) throw new InvalidArgumentException('Failed results require an SQL Server error number.'); $status='failed'; }
                 else {
                     $expected=$e['mode']==='commit'?'COMMITTED':'PREVIEW_PASS';
                     if ($s!==$expected) throw new DomainException('Execution status is incompatible with the export mode.');
@@ -222,7 +224,7 @@ final class CentralDbRepository
             }
             $this->db->query('INSERT INTO centraldb_imports(export_id,content_hash,payload,imported_by) VALUES(?,?,?::jsonb,?)',[$id,$hash,self::Json($payload),$actor]);
             $this->db->query('UPDATE centraldb_exports SET status=? WHERE export_id=?',[$status,$id]);
-            return ['export_id'=>$id,'status'=>$status,'duplicate'=>false,'historical'=>isset($draft) && (int)$e['draft_version']!==$draft['version']];
+            return ['export_id'=>$id,'status'=>$status,'duplicate'=>false,'execution_status'=>$header['status'],'historical'=>isset($draft) && (int)$e['draft_version']!==$draft['version']];
         });
     }
 }

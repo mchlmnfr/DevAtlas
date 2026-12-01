@@ -48,7 +48,7 @@ $pending = [ordered]@{}
 $moduleFiles = @(
     'app/Controllers/CentraldbController.php','app/Views/centraldb/index.php',
     'modules/centraldb/index.php','modules/centraldb/api.php',
-    'lib/CentralDbIntegration.php','lib/CentralDbOfflineIntegration.php','lib/CentralDbRepository.php','lib/CentralDbValidator.php','lib/CentralDbImportValidator.php',
+    'lib/CentralDbIntegration.php','lib/CentralDbOfflineIntegration.php','lib/CentralDbRepository.php','lib/CentralDbValidator.php','lib/CentralDbImportValidator.php','lib/CentralDbExcel.php',
     'assets/js/centraldb.js','assets/css/centraldb.css','database/migration_20261201_centraldb_offline.sql',
     'database/central_db/.htaccess','database/central_db/registration.sql.tpl','database/central_db/snapshot.sql.tpl','bin/install-centraldb.php','docs/CENTRAL_DB.md'
 )
@@ -59,6 +59,7 @@ $pending[$name] = $text
 $name = 'lib/Permissions.php'; $text = Read-Text (Join-Path $project $name)
 if (!$text.Contains("'centraldb' => ['view'")) { $text = Replace-Once $text "'dataconversion' => ['view'" "'centraldb' => ['view','create','edit','export','review'],'dataconversion' => ['view'" 'permission catalog' }
 if (!$text.Contains("`$module === 'centraldb'")) { $needle = "        if (`$module === 'dataconversion')"; $text = Replace-Once $text $needle ((Block 'permissions') + $needle) 'permission action mapping' }
+if ($text.Contains("'validate_report' => 'view',")) { $text = Replace-Once $text "'validate_report' => 'view'," "'validate_report', 'lookup_report', 'excel_template', 'preview_excel' => 'view'," 'Central DB preview and lookup actions' }
 $pending[$name] = $text
 $name = 'lib/Audit.php'; $text = Read-Text (Join-Path $project $name)
 if (!$text.Contains("'centraldb' => 'Central DB'")) { $text = Replace-Once $text "'dataconversion' => 'Data Conversion'" "'centraldb' => 'Central DB','dataconversion' => 'Data Conversion'" 'audit module catalog' }

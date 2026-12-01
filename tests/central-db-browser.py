@@ -2,7 +2,8 @@
 CDB_TEST_BASE=http://127.0.0.1:18311/AnalystToolkit python tests/central-db-browser.py
 See docs/CENTRAL_DB.md for fixture setup. No Microsoft SQL Server is used.
 """
-import os, json, uuid
+import os, json, uuid, io
+from openpyxl import Workbook, load_workbook
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -30,7 +31,6 @@ def login(browser, role):
     page.goto(BASE + '/modules/centraldb/')
     if role != 'denied':
         page.wait_for_function('window.ExperienceBoot?.ready')
-        if page.locator('#updatesDialog[open]').count(): page.locator('#updatesDone').click()
     return context, page
 
 def post(page, action, data, csrf=True):
@@ -83,7 +83,35 @@ with sync_playwright() as pw:
     check(p.locator('.nav-section:has-text("Data Management") a:has-text("Central DB")').count() == 1,'Central DB appears under Data Management')
     check(p.locator('#cdbApproval').is_hidden(),'Author cannot approve commit')
     p.locator('#cdbNew').click()
+    check(p.locator('#cdbMasterMode').input_value()=='existing','Manual workflow defaults to an existing ReportCode')
+    p.locator('#cdbExisting').fill('RPT-2026-999')
+    p.locator('#cdbLookup').click()
+    p.wait_for_function("document.querySelector('#cdbLookupStatus').textContent.includes('Not verified')")
+    check('does not exist' not in p.locator('#cdbLookupStatus').inner_text().split('stop if')[0],'Offline cache absence is not presented as live nonexistence')
+    p.locator('#cdbExcel > summary').click()
+    template=p.request.get(BASE+'/modules/centraldb/api?action=excel_template')
+    check(template.status==200 and load_workbook(io.BytesIO(template.body()))['Definitions'].max_row==1,'Blank Excel template has headers and no production sample rows')
+    wb=Workbook();ws=wb.active;ws.title='Definitions'
+    ws.append(['ReportCode','LogicalTable','TargetColumn','DataType','SourceSchema','SourceTable','SourceColumn'])
+    ws.append(['RPT-2026-999','SYNTHETIC_IMPORT','SYNTHETIC_VALUE','int','dbo','SYNTHETIC_SOURCE','SYNTHETIC_INPUT'])
+    buffer=io.BytesIO();wb.save(buffer)
+    p.locator('#cdbExcelFile').set_input_files({'name':'synthetic.xlsx','mimeType':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','buffer':buffer.getvalue()})
+    p.locator('#cdbExcelPreview').click()
+    p.wait_for_function("document.querySelector('#cdbExcelResult').textContent.includes('Ready for review')")
+    check(p.locator('#cdbExcelApply').is_disabled(),'Excel preview requires explicit review before applying')
+    check(not any(d['title']=='RPT-2026-999' for d in p.request.get(BASE+'/modules/centraldb/api?action=state').json()['drafts']),'Workbook preview does not save a draft')
+    p.locator('#cdbExcelConfirm').check();p.locator('#cdbExcelApply').click()
+    check(p.locator('[data-table] > .cdb-table-head [data-field="name"]').input_value()=='SYNTHETIC_IMPORT','Reviewed Excel definitions populate editable manual forms')
+    p.locator('#cdbSave').click()
+    p.wait_for_function("document.querySelector('#cdbMessage').textContent.includes('saved in PostgreSQL')")
+    with p.expect_download() as event:p.locator('#cdbRollback').click()
+    sql=Path(event.value.path()).read_text()
+    check(sql.index("N'REPORT_NOT_FOUND'")<sql.index('BEGIN TRANSACTION;'),'Existing-report SQL stops missing masters before registration')
+    p.wait_for_function("document.querySelector('#centralDb').getAttribute('aria-busy')==='false'")
+    p.locator('[data-tab="overview"]').click()
+    p.locator('#cdbNew').click()
     name = 'Synthetic browser ' + uuid.uuid4().hex[:8]
+    p.locator('#cdbMasterMode').select_option('new')
     p.locator('#cdbName').fill(name)
     p.locator('[data-table] > .cdb-table-head [data-field="name"]').fill('SYNTHETIC_LOGICAL')
     col = p.locator('[data-column]').first

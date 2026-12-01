@@ -59,6 +59,20 @@ IF @ExpectedServer IS NOT NULL AND ISNULL(CONVERT(nvarchar(128),SERVERPROPERTY('
     THROW 51822, 'This commit export belongs to a different SQL Server than its approved rollback test.', 1;
 IF DB_NAME()<>N'central_db' OR @@TRANCOUNT<>0
     THROW 51800, 'Use a fresh central_db session without an open transaction.', 1;
+-- Existing-report workflows must never create a missing master. Check before any registration call.
+IF OBJECT_ID(N'dbo.consol_data',N'U') IS NULL
+    THROW 51823, 'The consol_data master table is missing.', 1;
+IF @ExistingReportCode IS NOT NULL AND NOT EXISTS(SELECT 1 FROM dbo.consol_data WHERE ReportCode=@ExistingReportCode)
+BEGIN
+    SELECT N'REPORT_NOT_FOUND' AS Status,@ExistingReportCode AS ReportCode,N'Report does not exist in consol_data.' AS Message;
+    SELECT (SELECT 1 AS [@protocol],N'execution' AS [@kind],@ExportId AS [@export_id],
+        @DraftId AS [@draft_id],@DraftVersion AS [@draft_version],@DocumentHash AS [@document_hash],
+        @ExportMode AS [@mode],@CreatePhysicalColumns AS [@synchronize],DB_NAME() AS [@database],
+        CONVERT(nvarchar(128),SERVERPROPERTY('ServerName')) AS [@server],CONVERT(nvarchar(40),SYSDATETIMEOFFSET(),127) AS [@recorded_at],
+        N'REPORT_NOT_FOUND' AS [@status],N'Report does not exist in consol_data.' AS [@error_message]
+        FOR XML PATH('centraldb'),TYPE) AS DevAtlasResult;
+    RETURN;
+END;
 IF USER_NAME()<>N'dbo' AND ISNULL(IS_ROLEMEMBER(N'db_owner'),0)<>1
     THROW 51801, 'This administrative batch requires dbo or db_owner.', 1;
 IF OBJECT_ID(N'dbo.usp_RegisterReport',N'P') IS NULL

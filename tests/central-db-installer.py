@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory(prefix='centraldb-installer-') as work:
     for name in ['assets/js/leaves.js','app/Controllers/LeavesController.php']:
         check((project/name).read_text()==originals[name],'Unrelated installed customization preserved: '+name)
     records=json.loads((project/'docs/releases.json').read_text(encoding='utf-8-sig'))
-    check(records[0]['id']=='local-custom-release' and sum(x['id']=='2026-12-01.32' for x in records)==1,'Flat release history preserved and newest local release retained')
+    check(records[0]['id']=='local-custom-release' and sum(x['id']=='2026-12-01.33' for x in records)==1,'Flat release history preserved and newest local release retained')
     check((project/'database/central_db/.htaccess').read_text().strip()=='Require all denied','SQL templates remain private')
     after={str(p.relative_to(project)):p.read_bytes() for p in project.rglob('*') if p.is_file() and 'backups' not in p.parts}
     r=run(project);check(r.returncode==0,'Installer reruns without error: '+r.stderr[-1000:])

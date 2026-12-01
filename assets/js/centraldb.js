@@ -8,7 +8,7 @@
     const token = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
     const emptyColumn = () => ({name:'',data_type:null,data_length:null,numeric_precision:null,numeric_scale:null,is_nullable:true,column_order:null,transformation_sql:null,sources:[]});
     const emptyTable = () => ({name:'',columns:[emptyColumn()]});
-    let state = null, draft = null, dirty = false, busy = false, approvalId = null;
+    let state = null, draft = null, dirty = false, busy = false, approvalId = null, excelPreview = null;
     const fields = {smf_code:100,recipient:20000,department:150,group_code:150,frequency:100,schedule:250,fields:20000,source_system:150,remarks:20000};
     const types = ['char','varchar','binary','varbinary','nchar','nvarchar','decimal','numeric','float','time','datetime2','datetimeoffset','bit','tinyint','smallint','int','bigint','money','smallmoney','real','date','datetime','smalldatetime','uniqueidentifier','xml'];
     const labels = {smf_code:'SMF code',recipient:'Recipient',department:'Department',group_code:'Group code',frequency:'Frequency',schedule:'Schedule',fields:'Fields',source_system:'Source system',remarks:'Remarks'};
@@ -47,15 +47,18 @@
         $('cdbApprove').disabled = !caps.review || !draft?.draft_id || dirty || busy;
         $('cdbSnapshotExport').disabled = !caps.export || !caps.review || busy;
         $('cdbImportSubmit').disabled = !caps.review || busy;
+        $('cdbExcelPreview').disabled = !canSave || busy;
+        $('cdbExcelApply').disabled = !canSave || busy || !excelPreview?.valid || !$('cdbExcelConfirm').checked || $('cdbExisting').value !== excelPreview?.report_code;
         $('cdbDesigner').querySelectorAll('fieldset').forEach(f => f.disabled = !canSave || busy);
     }
     function changed() { dirty = true; approvalId = null; $('cdbApprovalState').textContent = 'Save your changes, rerun the rollback test, then request fresh approval.'; controls(); }
-    $('cdbDesigner').addEventListener('input',changed);
-    $('cdbDesigner').addEventListener('change',changed);
+    $('cdbDesigner').addEventListener('input',e=>{if(!e.target.closest('#cdbExcel'))changed();});
+    $('cdbDesigner').addEventListener('change',e=>{if(!e.target.closest('#cdbExcel'))changed();});
     $('cdbDesigner').addEventListener('submit',e => e.preventDefault());
     $('cdbSync').addEventListener('change',() => {approvalId=null; $('cdbApproveCheck').checked=false; $('cdbApprovalState').textContent='Approval must match the selected synchronization option.'; controls();});
     function masterMode() {
         const existing = $('cdbMasterMode').value === 'existing';
+        $('cdbExcel').hidden = !existing; $('cdbLookup').hidden = !existing;
         $('cdbNameLabel').hidden = existing; $('cdbExistingLabel').hidden = !existing; $('cdbMasterDetails').hidden = existing; $('cdbName').required = !existing;
     }
     $('cdbMasterMode').addEventListener('change',masterMode);
@@ -106,12 +109,13 @@
     $('cdbTables').addEventListener('input',e => {if (e.target.dataset.field==='name') {const col=e.target.closest('[data-column]'); if (col) col.querySelector('[data-column-label]').textContent=e.target.value || 'New target column';}});
     $('cdbAddTable').addEventListener('click',() => { $('cdbTables').insertAdjacentHTML('beforeend',tableMarkup(emptyTable(),$('cdbTables').children.length)); changed(); });
     function renderDraft(r) {
+        excelPreview=null; $('cdbExcelResult').textContent=''; $('cdbExcelConfirm').checked=false; $('cdbExcelFile').value='';
+        $('cdbLookupStatus').textContent='SSMS checks the actual consol_data table before registration.';
         draft=r; dirty=false; approvalId=null; $('cdbApproveCheck').checked=false; $('cdbReason').value=''; $('cdbApprovalState').textContent='';
         const d=r?.document || {report:{},tables:[emptyTable()]};
         $('cdbDraftTitle').textContent = r?.draft_id ? `Draft #${r.draft_id} · ${r.title}`:'New report draft';
         $('cdbVersionLabel').textContent = r?.draft_id ? `Version ${r.version} · local PostgreSQL draft · ${r.document_hash.slice(0,12)}`:'Unsaved · no SQL Server identifier allocated';
-        $('cdbMasterMode').value = d.report.existing_report_code ? 'existing':'new'; $('cdbName').value=d.report.report_name || '';
-        if (d.report.existing_report_code && ![...$('cdbExisting').options].some(o=>o.value===d.report.existing_report_code)) $('cdbExisting').add(new Option(d.report.existing_report_code,d.report.existing_report_code));
+        $('cdbMasterMode').value = !r || d.report.existing_report_code ? 'existing':'new'; $('cdbName').value=d.report.report_name || '';
         $('cdbExisting').value=d.report.existing_report_code || '';
         root.querySelectorAll('[data-master]').forEach(el=>el.value=d.report[el.dataset.master] || '');
         $('cdbTables').innerHTML=d.tables.map(tableMarkup).join(''); masterMode();
@@ -126,9 +130,7 @@
         const data=snapshot();
         $('cdbStats').innerHTML = [[state.drafts.length,'Local drafts'],[(data.reports || []).length,'Imported master reports'],[state.exports.filter(e=>e.status==='generated' && e.mode!=='snapshot').length,'Unconfirmed executions'],[state.exports.filter(e=>e.status==='committed').length,'Confirmed commits (recent history)']].map(([n,label])=>`<div class="cdb-stat"><strong>${n}</strong><small>${label}</small></div>`).join('');
         $('cdbDrafts').innerHTML = state.drafts.length ? state.drafts.map(d=>`<div class="cdb-draft-row"><div><strong>${esc(d.title)}</strong><small>Local #${d.draft_id} · version ${d.version} · ${esc(d.updated_at)}</small></div><button type="button" class="btn btn-sm" data-draft="${d.draft_id}">Open</button></div>`).join(''):'<p class="cdb-empty">No drafts yet. Start with your approved report definitions.</p>';
-        const selected=$('cdbExisting').value;
-        $('cdbExisting').innerHTML='<option value="">Choose an imported master</option>'+(data.reports || []).map(r=>`<option value="${esc(r.code)}">${esc(r.code)} · ${esc(r.name)}</option>`).join('');
-        if (selected && ![...$('cdbExisting').options].some(o=>o.value===selected)) $('cdbExisting').add(new Option(selected,selected)); $('cdbExisting').value=selected;
+        $('cdbKnownMasters').innerHTML='<option value="">Choose an imported master</option>'+(data.reports || []).map(r=>`<option value="${esc(r.code)}">${esc(r.code)} · ${esc(r.name)}</option>`).join('');
         $('cdbSnapshotDate').textContent = state.snapshot ? `Snapshot imported ${state.snapshot.imported_at} · ${state.snapshot.payload.header.server}`:'No metadata snapshot imported.';
         inventory(); sources();
         $('cdbImportExport').innerHTML='<option value="">Select an export</option>'+state.exports.map(e=>`<option value="${esc(e.export_id)}">${e.mode} · ${e.draft_id ? '#'+e.draft_id+' v'+e.draft_version:'metadata snapshot'} · ${e.export_id.slice(0,8)} · ${e.status}</option>`).join('');
@@ -155,6 +157,22 @@
     async function download(id) {
         const response=await api('download',{export_id:id},{},true); const blob=await response.blob(); const href=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=href; a.download=`centraldb-${id}.sql`; a.click(); setTimeout(()=>URL.revokeObjectURL(href),10000);
     }
+    $('cdbExisting').addEventListener('input',()=>{ $('cdbExisting').value=$('cdbExisting').value.toUpperCase(); $('cdbLookupStatus').textContent='Not verified live. Generate SQL to check the actual master table in SSMS.'; controls(); });
+    $('cdbLookup').addEventListener('click',()=>run(async()=>{const r=await api('lookup_report',null,{report_code:$('cdbExisting').value}); $('cdbLookupStatus').textContent=(r.name ? r.name+' · ':'')+r.message;}));
+    $('cdbExcelConfirm').addEventListener('change',controls);
+    $('cdbExcelPreview').addEventListener('click',()=>run(async()=>{
+        excelPreview=null; $('cdbExcelResult').textContent='Reading and validating workbook…'; $('cdbExcelConfirm').checked=false;
+        const file=$('cdbExcelFile').files[0]; if (!file || file.size>5242880) throw new Error('Choose an .xlsx workbook up to 5 MB.');
+        const body=new FormData();body.set('workbook',file);body.set('report_code',$('cdbExisting').value);
+        const r=await api('preview_excel',body);excelPreview=r.preview;
+        const c=excelPreview.counts;
+        $('cdbExcelResult').innerHTML=`<p><strong>${excelPreview.valid?'Ready for review':'Corrections required'}</strong> · ${c.tables} logical tables · ${c.columns} target columns · ${c.mappings} mappings</p><ul>${excelPreview.issues.map(i=>`<li>${esc(i.severity)}${i.row?' · row '+i.row:''}: ${esc(i.message)}</li>`).join('')}</ul>`;
+        message(excelPreview.notice);
+    }));
+    $('cdbExcelApply').addEventListener('click',()=>{
+        if (!excelPreview?.valid || !$('cdbExcelConfirm').checked || excelPreview.report_code!==$('cdbExisting').value) return;
+        $('cdbTables').innerHTML=excelPreview.document.tables.map(tableMarkup).join('');excelPreview=null;$('cdbExcelConfirm').checked=false;changed();message('Reviewed definitions applied to unsaved forms. Edit as needed, then save a draft.');
+    });
     $('cdbNew').addEventListener('click',() => {if (dirty && !confirm('Discard unsaved draft changes?')) return; renderDraft(null); tab('designer'); message('Start with real report metadata. No sample definitions are preloaded.');});
     $('cdbValidate').addEventListener('click',()=>run(async()=>{const r=await api('validate_report',{document:collect()}); message(r.notice);}));
     $('cdbSave').addEventListener('click',()=>run(async()=>{const r=await api('save_draft',{draft_id:Number(draft?.draft_id || 0),version:Number(draft?.version || 0),document:collect()}); await load(); const full=await api('get_draft',null,{draft_id:r.draft.draft_id}); renderDraft(full.draft); message(`Draft #${r.draft.draft_id}, version ${r.draft.version} saved in PostgreSQL.`);}));
@@ -170,7 +188,7 @@
         if (b.dataset.evidence) run(async()=>{const r=await api('evidence',null,{export_id:b.dataset.evidence}); $('cdbEvidence').textContent=JSON.stringify(r.evidence,null,2); $('cdbEvidence').hidden=false;});
         if (b.dataset.version && draft) run(async()=>{const r=await api('get_version',null,{draft_id:draft.draft_id,version:b.dataset.version}); $('cdbVersionPreview').textContent=JSON.stringify(r.version,null,2); $('cdbVersionPreview').hidden=false;});
     });
-    $('cdbImport').addEventListener('submit',e=>{e.preventDefault(); run(async()=>{const file=$('cdbImportFile').files[0]; if (!file || file.size>10485760) throw new Error('Choose a result XML file up to 10 MB.'); const body=new FormData(); body.set('result',file); body.set('export_id',$('cdbImportExport').value); body.set('confirm_snapshot',$('cdbImportConfirm').checked?'1':'0'); const r=await api('import_result',body); await load(); $('cdbImportFile').value=''; $('cdbImportConfirm').checked=false; message(`Imported evidence: ${r.status}${r.historical?' for a historical draft version; current draft remains unconfirmed':''}.`);});});
+    $('cdbImport').addEventListener('submit',e=>{e.preventDefault(); run(async()=>{const file=$('cdbImportFile').files[0]; if (!file || file.size>10485760) throw new Error('Choose a result XML file up to 10 MB.'); const body=new FormData(); body.set('result',file); body.set('export_id',$('cdbImportExport').value); body.set('confirm_snapshot',$('cdbImportConfirm').checked?'1':'0'); const r=await api('import_result',body); await load(); $('cdbImportFile').value=''; $('cdbImportConfirm').checked=false; message(`Imported evidence: ${r.execution_status === 'REPORT_NOT_FOUND' ? 'Report does not exist in consol_data — no registration changes applied' : r.status}${r.historical?' for a historical draft version; current draft remains unconfirmed':''}.`);});});
     window.addEventListener('beforeunload',e=>{if (dirty) {e.preventDefault();e.returnValue='';}});
     renderDraft(null); run(async()=>{await load(); message('Offline workspace ready. SQL Server is never contacted by this module.');});
 })();

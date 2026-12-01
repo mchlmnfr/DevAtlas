@@ -5,6 +5,7 @@ use Database;
 use Permissions;
 use CentralDbRepository;
 use CentralDbValidator;
+use CentralDbExcel;
 use InvalidArgumentException;
 use DomainException;
 use OutOfBoundsException;
@@ -17,6 +18,7 @@ class CentraldbController extends BaseController
         require_once ROOTPATH.'lib/Auth.php';
         require_once ROOTPATH.'lib/helpers.php';
         require_once ROOTPATH.'lib/CentralDbRepository.php';
+        require_once ROOTPATH.'lib/CentralDbExcel.php';
         return new CentralDbRepository(Database::GetConnection('app'));
     }
     public function Index()
@@ -30,16 +32,30 @@ class CentraldbController extends BaseController
     {
         $repo=$this->Boot(); Auth::RequireApi();
         $action=is_string($_GET['action']??null)?$_GET['action']:'';
-        $reads=['state','get_draft','get_version','evidence'];
-        $writes=['save_draft','validate_report','approve_commit','generate_sql','export_snapshot','download','import_result'];
+        $reads=['state','get_draft','get_version','evidence','lookup_report','excel_template'];
+        $writes=['save_draft','validate_report','approve_commit','generate_sql','export_snapshot','download','import_result','preview_excel'];
         if (!in_array($action,array_merge($reads,$writes),true)) JsonError('Unknown action.',404);
         $read=in_array($action,$reads,true);
         if (($_SERVER['REQUEST_METHOD']??'')!==($read?'GET':'POST')) JsonError('Invalid request method.',405);
         if (!$read) RequireCsrf();
-        $data=(!$read && $action!=='import_result')?ReadJsonBody():[];
+        $data=(!$read && !in_array($action,['import_result','preview_excel'],true))?ReadJsonBody():[];
         Permissions::Require('centraldb',Permissions::Operation('centraldb','api.php',$action,$read?'GET':'POST',$data));
         $actor=(int)$_SESSION['user_id'];
         try {
+            if ($action==='lookup_report') {
+                if (!is_string($_GET['report_code']??null)) throw new InvalidArgumentException('Enter a ReportCode.');
+                JsonResponse($repo->Lookup($actor,$_GET['report_code']));
+            }
+            if ($action==='excel_template') return $this->response->download('CentralDB_Definitions.xlsx',CentralDbExcel::Template())->setContentType('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            if ($action==='preview_excel') {
+                if (!Permissions::Can('centraldb','create') && !Permissions::Can('centraldb','edit')) Permissions::Deny(true);
+                $file=$_FILES['workbook']??[];
+                if (($file['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK || ($file['size']??0)>5242880 || !is_uploaded_file($file['tmp_name']??'') || strtolower(pathinfo($file['name']??'',PATHINFO_EXTENSION))!=='xlsx') throw new InvalidArgumentException('Upload a static .xlsx workbook up to 5 MB.');
+                if (!is_string($_POST['report_code']??null)) throw new InvalidArgumentException('Enter a ReportCode first.');
+                try { $preview=(new CentralDbExcel())->Preview($file['tmp_name'],$_POST['report_code']); }
+                catch (\PhpOffice\PhpSpreadsheet\Exception|\PhpOffice\PhpSpreadsheet\Reader\Exception $e) { throw new InvalidArgumentException('The workbook could not be read. Use a static Definitions or Normalize_Tbl worksheet.'); }
+                JsonResponse(['preview'=>$preview]);
+            }
             if ($action==='state') JsonResponse($repo->State($actor));
             if ($action==='get_draft') JsonResponse(['draft'=>$repo->Get($actor,(int)($_GET['draft_id']??0))]);
             if ($action==='get_version') JsonResponse(['version'=>$repo->Version($actor,(int)($_GET['draft_id']??0),(int)($_GET['version']??0))]);

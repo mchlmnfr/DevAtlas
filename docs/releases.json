@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-01.33",
+    "order": 33,
+    "date": "2026-12-01",
+    "title": "Manual report registration forms with optional Excel preview",
+    "changes": [
+      "Central DB now defaults to entering an existing ReportCode. Imported metadata lookup distinguishes known evidence from unverified codes; a snapshot is no longer required to prepare a draft.",
+      "Generated registration scripts check consol_data before registration calls. A missing report returns REPORT_NOT_FOUND and stops without creating a master or modifying registration metadata. Matching missing-report execution results are recorded as failures.",
+      "Added optional .xlsx preview for Definitions and Normalize_Tbl sheets, with selected-report filtering, row-level relationship checks, duplicate dependency warnings, formula rejection and explicit review before applying definitions to unsaved manual forms. A blank Excel template contains headers only.",
+      "Workbook reference codes are never allocated or registered as permanent identifiers. Ambiguous targets and inconsistent parent codes block applying a preview; unconfigured types block physical synchronization. Existing approval, version, CSRF and offline execution controls remain in place."
+    ]
+  },
+  {
     "id": "2026-12-01.32",
     "order": 32,
     "date": "2026-12-01",

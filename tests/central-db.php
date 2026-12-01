@@ -132,7 +132,11 @@ try {
     CdReject(fn()=>$repo->Import($reviewer,$snap['export_id'],str_replace('report_code="RPT-2026-002"','report_code="RPT-2026-999"',$sx),true),'Orphaned metadata rejected.');
     CdCheck($repo->Import($reviewer,$snap['export_id'],$sx,true)['status']==='snapshot_imported','Read-only metadata snapshot imports.');
     $existing['report']=['existing_report_code'=>'RPT-2026-002'];CdCheck($repo->Save($author,['document'=>$existing])['version']===1,'Imported existing master can be used without minting codes.');
-    $existing['report']=['existing_report_code'=>'RPT-2026-999'];CdReject(fn()=>$repo->Save($author,['document'=>$existing]),'Unknown authoritative code rejected.');
+    $existing['report']=['existing_report_code'=>'RPT-2026-999'];$unverified=$repo->Save($author,['document'=>$existing]);CdCheck($repo->Lookup($author,'RPT-2026-999')['status']==='unverified','Typed code stays unverified until SSMS execution.');
+    $missing=$repo->Export($author,['draft_id'=>$unverified['draft_id'],'version'=>1,'request_id'=>Audit::Uuid()]);
+    $missingXml=CdXml($missing,$unverified['document'],'FAILED');$missingXml=str_replace('status="FAILED"','status="REPORT_NOT_FOUND"',$missingXml);
+    CdCheck($repo->Import($reviewer,$missing['export_id'],$missingXml)['status']==='failed','Missing report is imported as failure, never registration.');
+    $missingSql=$repo->Download($author,$missing['export_id'])['content'];CdCheck(strpos($missingSql,"N'REPORT_NOT_FOUND'")<strpos($missingSql,'BEGIN TRANSACTION;'),'Missing master guard precedes registration transaction.');
     CdReject(fn()=>$repo->Export($author,['mode'=>'snapshot','request_id'=>Audit::Uuid()]),'Source inventory export requires Review as well as Export.');
     $failDraft=$repo->Save($author,['document'=>CdDoc()]);$failed=$repo->Export($author,['draft_id'=>$failDraft['draft_id'],'version'=>1,'request_id'=>Audit::Uuid()]);
     CdCheck($repo->Import($reviewer,$failed['export_id'],CdXml($failed,$doc,'FAILED'))['status']==='failed','Execution failures are explicit evidence.');
