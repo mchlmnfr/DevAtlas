@@ -1,0 +1,4 @@
+                        <?php if (Permissions::Can('centraldb')): ?>
+                        <a href="<?= H(RouteUrls::Url(APP_BASE_URL . '/modules/centraldb/index.php')) ?>" class="<?= $activeNav === 'centraldb' ? 'active' : '' ?>"><span class="nav-icon"><?= UiIcon('database') ?></span><span class="nav-label">Central DB</span></a>
+                        <?php endif; ?>
+

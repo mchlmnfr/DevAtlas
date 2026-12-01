@@ -1,0 +1,11 @@
+        if ($module === 'centraldb')
+        {
+            return match ($action)
+            {
+                'save_draft' => (int)($body['draft_id'] ?? 0) > 0 ? 'edit' : 'create',
+                'validate_report' => 'view',
+                'approve_commit', 'import_result' => 'review',
+                'generate_sql', 'export_snapshot', 'download' => 'export',
+                default => 'view'
+            };
+        }

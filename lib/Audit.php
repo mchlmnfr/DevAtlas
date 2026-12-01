@@ -22,7 +22,7 @@ class Audit
     public static function Modules(): array
     {
         return ['updates' => "What's New",'wiki' => 'Documents Wiki','holidays' => 'Holidays','reports' => 'Reports','teammonitoring' => 'Team Monitoring','leaves' => 'Leaves','dailylogs' => 'My Daily Logs','approvals' => 'Approvals','reviewlogs' => 'Daily Logs Approval','applications' => 'Application Catalog','notifications' => 'Notifications','permissions' => 'Roles & Permissions','dashboard' => 'Dashboard','authentication' => 'Authentication','account' => 'Account',
-            'dataconversion' => 'Data Conversion','datadict' => 'Data Dictionary','diagrams' => 'ERD Generator','codereview' => 'Code Review','requirements' => 'Requirements',
+            'centraldb' => 'Central DB','dataconversion' => 'Data Conversion','datadict' => 'Data Dictionary','diagrams' => 'ERD Generator','codereview' => 'Code Review','requirements' => 'Requirements',
             'organization' => 'Organization','usermgmt' => 'Users','settings' => 'Parameters','servers' => 'Server Inventory',
             'proginventory' => 'Program Inventory','directory' => 'Call Directory','bookmarks' => 'Quick Links','logs' => 'Error Logs','audit' => 'Audit Logs'];
     }
@@ -160,12 +160,19 @@ class Audit
         {
             return;
         }
-        foreach (['reviewer_user_id','log_id','user_id','table_id','column_id','diagram_id','bookmark_id','group_id','division_id','department_id','unit_id','position_id',
+        foreach (['draft_id','draft_version','reviewer_user_id','log_id','user_id','table_id','column_id','diagram_id','bookmark_id','group_id','division_id','department_id','unit_id','position_id',
             'server_id','server_group_id','hosted_system_id','group_system_id','credential_id','protocol_id','expiry_id','share_id','requirement_id','link_id','connection_id','application_id','review_id','finding_id','asset_link_id','notification_id','assigned_to','owner_user_id','technical_owner_id'] as $key)
         {
             if (isset($data[$key]) && is_scalar($data[$key]) && preg_match('/^[1-9][0-9]{0,17}$/D', (string)$data[$key]))
             {
                 self::$context['details'][$key] = (string)$data[$key];
+            }
+        }
+        if (self::$context['module'] === 'centraldb')
+        {
+            foreach (['export_id','approval_id','request_id'] as $key)
+            {
+                if (is_string($data[$key] ?? null) && preg_match('/^[0-9a-f-]{36}$/D', $data[$key])) self::$context['details'][$key] = $data[$key];
             }
         }
         if (in_array(self::$context['module'], ['permissions','usermgmt'], true) && isset($data['role_key']) && is_string($data['role_key']) && preg_match('/^[a-z][a-z0-9_]{0,19}$/D', $data['role_key']))

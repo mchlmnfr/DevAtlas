@@ -1,0 +1,5 @@
+// Central DB offline report design (clean and legacy URLs).
+$routes->match(['GET', 'POST'], 'modules/centraldb', 'CentraldbController::Index');
+$routes->match(['GET', 'POST'], 'modules/centraldb/index.php', 'CentraldbController::Index');
+$routes->match(['GET', 'POST'], 'modules/centraldb/api', 'CentraldbController::Api');
+$routes->match(['GET', 'POST'], 'modules/centraldb/api.php', 'CentraldbController::Api');

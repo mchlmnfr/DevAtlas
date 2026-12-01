@@ -1,0 +1,12 @@
+{
+  "id": "2026-12-01.32",
+  "order": 32,
+  "date": "2026-12-01",
+  "title": "Central DB offline report design and execution tracking",
+  "changes": [
+    "Added Central DB under Data Management with PostgreSQL draft versions, logical report tables, structured SQL Server data types, source dependencies and imported metadata inventory/lineage. No live MSSQL connection or SQLSRV extension is required.",
+    "Registration SQL follows the supplied SQL Server 2012 batch and defaults to rollback-only testing. Permanent identifiers are allocated only by SQL Server. Physical synchronization is optional and uses the installed add-only procedure.",
+    "Commit SQL requires explicit Review approval for the exact tested version and synchronization option. Exports remain unconfirmed until a reviewer imports matching execution evidence; snapshot and result imports validate export identifiers, fingerprints, versions and metadata relationships.",
+    "Added a migration, WAMP patch installer, immutable export/approval history, regression coverage and an offline administration guide. No sample Excel data or historical SQL installation bundle is deployed."
+  ]
+}

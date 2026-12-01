@@ -1,0 +1,7 @@
+        if (self::$context['module'] === 'centraldb')
+        {
+            foreach (['export_id','approval_id','request_id'] as $key)
+            {
+                if (is_string($data[$key] ?? null) && preg_match('/^[0-9a-f-]{36}$/D', $data[$key])) self::$context['details'][$key] = $data[$key];
+            }
+        }
