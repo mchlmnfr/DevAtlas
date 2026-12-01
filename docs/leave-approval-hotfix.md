@@ -20,6 +20,8 @@ The existing batch approval controller calls `LeaveRequests::ApproveBatch()`. Th
 
 Run the included installer rather than copying an older complete Leaves controller or view over the installation. It adds the missing method, restores approval queue versions, adds the batch route only if absent, and updates the permission mapping and two labels in place. Installed calendar JS/CSS, the employee approval tree, existing controller actions, local leave types such as Birthday Leave, and other release history entries are retained.
 
+If an earlier copy stopped at `Sort-Object` with `System.Object[]` and `System.Int32`, its release-history reader wrapped the Windows PowerShell JSON result in another array. That failure occurs before project writes. Use the corrected installer, or change `$history = @(ConvertFrom-Json -InputObject $originals['docs/releases.json'])` to `$history = ConvertFrom-Json -InputObject $originals['docs/releases.json']`, then rerun it. The corrected ZIP is available at the same download path.
+
 Every edited PHP candidate is syntax-checked before any project file is changed. Original files are backed up beside the extracted installer under `bin/backups/leaves-<timestamp>-<id>`. An installation write failure restores files already written. Running the installer again makes no further changes when the fix is present.
 
 ## Approval behavior
@@ -49,3 +51,5 @@ It also includes the installer, its two payload files, this documentation and th
 ## Validation
 
 Validation uses an isolated PostgreSQL/PHP installation with fictional accounts, never production leave records. It includes the leave workflow suite, the existing daily-log suite, PowerShell installer checks, real HTTP permission/CSRF/rollback checks, and the original employee-tree batch approval interface. Installer checks cover preflight-only operation, repeat installation, backups, failure before writes, custom leave types, existing calendar assets, newer local release entries, CRLF and UTF-8 content. PowerShell execution is tested with PowerShell 7 on Linux using a PHP syntax-check bridge; Windows PowerShell 5.1 compatibility is maintained in the script syntax, but your WAMP machine is not remotely modified or tested.
+
+`pwsh -NoProfile -File tests/leave-hotfix-history.ps1` reproduces the original error and exercises the actual installer history block with both enumerated and non-enumerated JSON output. It checks multiple, single, empty and already installed histories, newer local releases, metadata preservation and flat JSON serialization without requiring PHP or a database.
