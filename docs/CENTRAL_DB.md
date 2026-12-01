@@ -28,6 +28,14 @@ If an older ZIP fails at `Split-Path -Parent $PSScriptRoot` during parameter bin
 
 The migration is repeatable and preserves existing permission decisions. Administrators have initial access. All other roles start denied. Grant **View**, **Create**, **Edit**, **Export** and/or **Review** through Roles & Permissions. Role changes made later use the existing role matrix. No new module is exposed by default to personnel.
 
+## Guided interface (release .34)
+
+Workspace lists drafts and offers manual setup or an Excel starting point. The designer has four navigation steps: Select report, Define columns, Review & export, and Import result. Enter the ReportCode/name, continue to definitions (or apply a reviewed workbook preview), then use Review definitions to inspect types, nullability, transformations and dependencies before saving. Save retains the existing server validation and version controls.
+
+The sidebar shows counts and the next action for the selected draft/version. Exported rollback SQL leads to its corresponding XML import; imported passing tests lead to explicit commit approval. Commit downloads lead to their result import, and confirmed imports lead back to the report library. Refresh status updates workflow evidence while preserving form entries. It does not refresh live SQL Server data. Readable evidence summaries distinguish prospective rollback codes from confirmed codes; technical record details remain expandable.
+
+For an existing .33 installation, extract the .34 UI patch separately and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\bin\Update-CentralDb.ps1 -ProjectPath 'C:\wamp64\www\AnalystToolkit' -PatchPath (Get-Location).Path -UiOnly` from its extracted folder. UI-only mode checks prerequisites, lints/stages the view, backs up modified files, replaces only the view/CSS/JavaScript and merges the release entry. It skips shared integration and database migrations. Existing role, version, approval and transaction policies are enforced by the same backend services. Restart Apache if needed and refresh the browser after applying the patch.
+
 ## Operating workflow
 
 1. A reviewer with Export generates a read-only metadata export script from Report Inventory. An administrator runs it in SSMS against `central_db` using an account authorized to read the metadata tables and system catalogs. The serializable read transaction keeps its parent/child graph consistent but may temporarily block metadata writers; use an appropriate administrative window.

@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory=$true)][string]$ProjectPath,
     [string]$PatchPath,
     [string]$PhpPath,
-    [switch]$SkipMigration
+    [switch]$SkipMigration,
+    [switch]$UiOnly
 )
 $ErrorActionPreference = 'Stop'
 # Resolve automatic script paths after parameter binding. Windows PowerShell can
@@ -45,6 +46,11 @@ if (!$PhpPath -or !(Test-Path -LiteralPath $PhpPath -PathType Leaf)) { throw 'Pa
 $phpVersion = & $PhpPath -r 'echo PHP_VERSION_ID;'
 if ($LASTEXITCODE -ne 0 -or [int]$phpVersion -lt 80100) { throw 'PHP 8.1 or later is required.' }
 $pending = [ordered]@{}
+if ($UiOnly) {
+    if (!(Test-Path -LiteralPath (Join-Path $project 'lib/CentralDbExcel.php')) -or !(Read-Text (Join-Path $project 'app/Controllers/CentraldbController.php')).Contains('preview_excel')) { throw 'Install Central DB patch 2026-12-01.33 before applying this interface update.' }
+    $moduleFiles = @('app/Views/centraldb/index.php','assets/js/centraldb.js','assets/css/centraldb.css')
+} else {
+if (!(Test-Path -LiteralPath (Join-Path $patch 'lib/CentralDbExcel.php'))) { throw 'This archive contains only interface files. Run the installer with -UiOnly.' }
 $moduleFiles = @(
     'app/Controllers/CentraldbController.php','app/Views/centraldb/index.php',
     'modules/centraldb/index.php','modules/centraldb/api.php',
@@ -52,7 +58,9 @@ $moduleFiles = @(
     'assets/js/centraldb.js','assets/css/centraldb.css','database/migration_20261201_centraldb_offline.sql',
     'database/central_db/.htaccess','database/central_db/registration.sql.tpl','database/central_db/snapshot.sql.tpl','bin/install-centraldb.php','docs/CENTRAL_DB.md'
 )
+}
 foreach ($name in $moduleFiles) { $pending[$name] = Read-Text (Join-Path $patch $name) }
+if (!$UiOnly) {
 $name = 'app/Config/Routes.php'; $text = Read-Text (Join-Path $project $name)
 if (!$text.Contains('CentraldbController::Index')) { $text += "`r`n" + (Block 'routes') }
 $pending[$name] = $text
@@ -73,6 +81,7 @@ if (!$text.Contains('<span class="nav-label">Central DB</span>')) {
     $text = Replace-Once $text $needle ((Block 'navigation') + $needle) 'Data Management navigation'
 }
 $pending[$name] = $text
+}
 # Direct ConvertFrom-Json assignment preserves a JSON array in Windows PowerShell 5.1.
 $history = Read-Text (Join-Path $project 'docs/releases.json') | ConvertFrom-Json
 $release = Read-Text (Join-Path $patch 'bin/centraldb-patch/release.json') | ConvertFrom-Json
@@ -108,7 +117,7 @@ try {
         $written.Add($name)
         Copy-Item -LiteralPath (Join-Path $stage $name) -Destination $file -Force
     }
-    if (!$SkipMigration) {
+    if (!$SkipMigration -and !$UiOnly) {
         & $PhpPath (Join-Path $project 'bin/install-centraldb.php')
         if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL migration failed. Application files will be restored.' }
     }
@@ -120,7 +129,8 @@ try {
     }
     throw
 } finally { if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force } }
-Write-Host 'Central DB patch applied. SQL Server was not contacted.' -ForegroundColor Green
-if ($SkipMigration) { Write-Warning 'PostgreSQL migration was skipped. Run bin/install-centraldb.php before opening Central DB.' }
+if ($UiOnly) { Write-Host 'Central DB interface and workflow updated. Databases were not changed.' -ForegroundColor Green }
+else { Write-Host 'Central DB patch applied. SQL Server was not contacted.' -ForegroundColor Green }
+if ($SkipMigration -and !$UiOnly) { Write-Warning 'PostgreSQL migration was skipped. Run bin/install-centraldb.php before opening Central DB.' }
 Write-Host "Changed files: $($written.Count). Backup: $backup"
 Write-Host 'Open Data Management > Central DB. Restart Apache through WAMP and press Ctrl+F5 if assets are cached.'

@@ -49,9 +49,10 @@ $allowed=['reviewer_user_id','log_id'];
         p=base/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text,encoding='utf-8')
     return files
 
-def run(base, explicit_patch=True):
-    command=[PWSH,'-NoProfile','-File',str(ROOT/'bin/Update-CentralDb.ps1'),'-ProjectPath',str(base),'-PhpPath',PHP,'-SkipMigration']
-    if explicit_patch: command += ['-PatchPath',str(ROOT)]
+def run(base, explicit_patch=True, ui_only=False, patch_root=ROOT):
+    command=[PWSH,'-NoProfile','-File',str(patch_root/'bin/Update-CentralDb.ps1'),'-ProjectPath',str(base),'-PhpPath',PHP]
+    command += ['-UiOnly'] if ui_only else ['-SkipMigration']
+    if explicit_patch: command += ['-PatchPath',str(patch_root)]
     return subprocess.run(command,cwd=base.parent,capture_output=True,text=True)
 
 with tempfile.TemporaryDirectory(prefix='centraldb-installer-') as work:
@@ -62,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix='centraldb-installer-') as work:
     for name in ['assets/js/leaves.js','app/Controllers/LeavesController.php']:
         check((project/name).read_text()==originals[name],'Unrelated installed customization preserved: '+name)
     records=json.loads((project/'docs/releases.json').read_text(encoding='utf-8-sig'))
-    check(records[0]['id']=='local-custom-release' and sum(x['id']=='2026-12-01.33' for x in records)==1,'Flat release history preserved and newest local release retained')
+    check(records[0]['id']=='local-custom-release' and sum(x['id']=='2026-12-01.34' for x in records)==1,'Flat release history preserved and newest local release retained')
     check((project/'database/central_db/.htaccess').read_text().strip()=='Require all denied','SQL templates remain private')
     after={str(p.relative_to(project)):p.read_bytes() for p in project.rglob('*') if p.is_file() and 'backups' not in p.parts}
     r=run(project);check(r.returncode==0,'Installer reruns without error: '+r.stderr[-1000:])
@@ -71,6 +72,16 @@ with tempfile.TemporaryDirectory(prefix='centraldb-installer-') as work:
     check(r.returncode==0 and all((project/name).read_bytes()==data for name,data in after.items()),'Default patch-folder discovery also supports repeat installation')
     backups=list((project/'writable/backups').glob('centraldb-*'))
     check(len(backups)==1 and (backups[0]/'lib/Permissions.php').read_text()==originals['lib/Permissions.php'],'Original shared files backed up outside public paths')
+    ui_patch=Path(work)/'ui-patch'
+    ui_files=['bin/Update-CentralDb.ps1','bin/centraldb-patch/release.json','app/Views/centraldb/index.php','assets/css/centraldb.css','assets/js/centraldb.js']
+    for name in ui_files:
+        dest=ui_patch/name;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ROOT/name,dest)
+    keep={n:(project/n).read_bytes() for n in ['app/Config/Routes.php','lib/Permissions.php','lib/Audit.php','lib/CentralDbRepository.php','app/Views/layouts/header.php']}
+    (project/'assets/css/centraldb.css').write_text('/* old UI */')
+    r=run(project,ui_only=True,patch_root=ui_patch)
+    check(r.returncode==0,'UI-only patch installs from a sparse archive without running migrations: '+r.stderr[-1000:])
+    check(all((project/n).read_bytes()==b for n,b in keep.items()),'UI update preserves routes, permissions and backend services')
+    check((project/'assets/css/centraldb.css').read_bytes()==(ROOT/'assets/css/centraldb.css').read_bytes(),'UI update replaces only the intended interface assets')
     bad=Path(work)/'malformed-history';fixture(bad);(bad/'docs/releases.json').write_text('[[{"order":[1,2]}]]')
     r=run(bad);check(r.returncode!=0 and (bad/'lib/Permissions.php').read_text()==originals['lib/Permissions.php'],'Nested PowerShell release arrays fail safely before writes')
     bad=Path(work)/'bad-php';fixture(bad);(bad/'lib/Audit.php').write_text('<?php if (')
