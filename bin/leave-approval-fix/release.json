@@ -1,0 +1,12 @@
+{
+  "id": "2026-12-01.31",
+  "order": 31,
+  "date": "2026-12-01",
+  "title": "Restored batch leave approval and Mandatory Leave naming",
+  "changes": [
+    "Restored the missing LeaveRequests::ApproveBatch service used by the existing batch approval interface. Up to 25 selected applications are approved together, including all working days in each request, with section restrictions, self-review rules, version checks and transaction rollback.",
+    "The batch approval API uses the Leaves Review permission and requires POST with a valid CSRF token. Invalid, duplicate, changed or unavailable selections fail without partially approving the batch.",
+    "Renamed ML from Maternity Leave to Mandatory Leave in the shared leave catalog and application selector. The ML code, existing records, dates, hours and approvals are retained. No database migration is required.",
+    "The hotfix installer adds the missing method and updates labels in place, preserving installed calendar layouts, employee approval trees and custom leave types."
+  ]
+}
