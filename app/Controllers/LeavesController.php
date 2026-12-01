@@ -26,7 +26,7 @@ class LeavesController extends BaseController
         Auth::RequireApi();
         Header('Cache-Control: no-store');
         $action = $_GET['action'] ?? '';
-        if (!in_array($action, ['calendar','get_leave','save_leave','delete_leave','review_leave'], true))
+        if (!in_array($action, ['calendar','get_leave','save_leave','delete_leave','review_leave','approve_leaves'], true))
         {
             JsonError('Unknown action.', 404);
         }
@@ -63,6 +63,10 @@ class LeavesController extends BaseController
             if ($action === 'review_leave')
             {
                 LeaveRequests::Review($db, $actor, $data);
+            }
+            if ($action === 'approve_leaves')
+            {
+                JsonResponse(['ok' => true,'approved' => LeaveRequests::ApproveBatch($db, $actor, $data)]);
             }
             JsonResponse(['ok' => true]);
         }

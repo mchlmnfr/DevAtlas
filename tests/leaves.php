@@ -199,6 +199,87 @@ try
     $db->query("UPDATE users SET birthday='2000-02-29' WHERE user_id=$employee");
     LvCheck(LeaveRequests::Calendar($db, $employee, ['month' => '2027-02'])['birthdays'][0]['date'] === '2027-02-28', 'Leap-day birthdays appear on February 28 in non-leap years.');
     LvCheck(LeaveRequests::Calendar($db, $employee, ['month' => '2028-02'])['birthdays'][0]['date'] === '2028-02-29', 'Leap-day birthdays retain February 29 in leap years.');
+
+    LvCheck(is_callable([LeaveRequests::class, 'ApproveBatch']), 'The controller batch-approval method exists.');
+    LvCheck(Permissions::Operation('leaves', 'api.php', 'approve_leaves', 'POST') === 'review', 'Batch approval requires Review rather than Edit access.');
+    LvCheck(DailyLogs::LEAVES['ML'] === 'Mandatory Leave', 'ML is named Mandatory Leave without changing its code.');
+    LvCheck(str_contains(file_get_contents(__DIR__.'/../lib/LeaveRequests.php'), file_get_contents(__DIR__.'/../bin/leave-approval-fix/ApproveBatch.method.txt')), 'The in-place installer and application use the same batch implementation.');
+    $create = static function (int $owner, array $values) use ($db): array
+    {
+        LvActor($owner);
+        $id = LeaveRequests::Save($db, $owner, $values + ['leave_type' => 'VL','leave_period' => 'WHOLE','status' => 'Submitted']);
+        $row = LeaveRequests::Get($db, $owner, $id);
+        return ['log_id' => $id,'version' => (int)$row['version']];
+    };
+    $snapshot = static function (array $items) use ($db): array
+    {
+        $ids = array_column($items, 'log_id');
+        return $db->query('SELECT l.*,a.version application_version FROM daily_logs l JOIN leave_applications a ON a.request_id=l.leave_request_id WHERE l.leave_request_id IN (SELECT leave_request_id FROM daily_logs WHERE log_id IN('.implode(',', array_fill(0, count($ids), '?')).')) ORDER BY l.log_id', $ids)->getResultArray();
+    };
+    $db->query("INSERT INTO daily_log_holidays(holiday_date,holiday_name) VALUES('2027-01-12','Batch holiday')");
+    $multi = $create($employee, ['date_from' => '2027-01-11','date_to' => '2027-01-13']);
+    $mandatory = $create($employee, ['activity_date' => '2027-01-14','leave_type' => 'ML']);
+    LvActor($approver);
+    $pendingRows = LeaveRequests::Calendar($db, $approver, ['month' => '2027-01'])['pending']['rows'];
+    LvCheck(array_reduce($pendingRows, static fn ($ok, $r) => $ok && isset($r['version']), true), 'Flat approval queues include application versions.');
+    LvCheck(LeaveRequests::ApproveBatch($db, $approver, ['requests' => [$multi,$mandatory]]) === 2, 'One batch approves two complete applications.');
+    $approvedBatch = $snapshot([$multi,$mandatory]);
+    LvCheck(count($approvedBatch) === 3 && array_unique(array_column($approvedBatch, 'status')) === ['Reviewed'], 'Batch approval covers every working day and skips holidays.');
+    LvCheck(LeaveRequests::Get($db, $approver, $mandatory['log_id'])['leave_type'] === 'ML', 'Mandatory Leave retains ML in stored records.');
+    foreach ([null, [], 'invalid', ['not-a-list' => $multi], array_fill(0, 26, $multi)] as $selection)
+    {
+        LvReject(fn () => LeaveRequests::ApproveBatch($db, $approver, ['requests' => $selection]), 'Invalid batch structure or size is rejected.');
+    }
+    foreach ([['log_id' => 0,'version' => 1],['log_id' => true,'version' => 1],['log_id' => '1x','version' => 1],['log_id' => 1,'version' => 0],['log_id' => 1,'version' => 1.5],['log_id' => 1],null] as $invalid)
+    {
+        LvReject(fn () => LeaveRequests::ApproveBatch($db, $approver, ['requests' => [$invalid]]), 'Invalid application IDs and versions are rejected.');
+    }
+    LvReject(fn () => LeaveRequests::ApproveBatch($db, $approver, ['requests' => [$multi,$multi]]), 'Duplicate selected IDs are rejected.');
+    $duplicateRange = $create($employee, ['date_from' => '2027-02-08','date_to' => '2027-02-09']);
+    $aliases = $snapshot([$duplicateRange]);
+    LvActor($approver);
+    LvReject(fn () => LeaveRequests::ApproveBatch($db, $approver, ['requests' => [$duplicateRange,['log_id' => $aliases[1]['log_id'],'version' => 1]]]), 'Selecting two daily IDs from the same application is rejected.');
+    LvCheck($snapshot([$duplicateRange]) === $aliases, 'Duplicate application aliases do not mutate entries.');
+    $valid = $create($employee, ['activity_date' => '2027-01-18']);
+    $stale = $create($employee, ['activity_date' => '2027-01-19']);
+    $beforeBatch = $snapshot([$valid,$stale]);
+    LvActor($approver);
+    LvReject(fn () => LeaveRequests::ApproveBatch($db, $approver, ['requests' => [$valid,array_replace($stale, ['version' => 999])]]), 'A changed second application rejects the whole batch.');
+    LvCheck($snapshot([$valid,$stale]) === $beforeBatch && !Database::InTransaction($db), 'Batch failure rolls back prior approvals, versions and timestamps.');
+    $foreign = $create($people['peer'], ['activity_date' => '2027-01-20']);
+    $beforeScope = $snapshot([$valid,$foreign]);
+    LvActor($approver);
+    LvReject(fn () => LeaveRequests::ApproveBatch($db, $approver, ['requests' => [$valid,$foreign]]), 'A cross-section selection rejects the whole batch.');
+    LvCheck($snapshot([$valid,$foreign]) === $beforeScope, 'Cross-section failure leaves both applications unchanged.');
+    $ownBatch = $create($approver, ['activity_date' => '2027-02-01']);
+    $beforeSelf = $snapshot([$valid,$ownBatch]);
+    LvActor($approver);
+    LvReject(fn () => LeaveRequests::ApproveBatch($db, $approver, ['requests' => [$valid,$ownBatch]]), 'Ordinary approvers cannot batch-approve their own leave.');
+    LvCheck($snapshot([$valid,$ownBatch]) === $beforeSelf, 'Self-approval rejection leaves the entire selection unchanged.');
+    $headBatch = $create($people['head'], ['activity_date' => '2027-02-02','leave_type' => 'ML']);
+    LvActor($people['head']);
+    LvCheck(LeaveRequests::ApproveBatch($db, $people['head'], ['requests' => [$headBatch]]) === 1, 'Section Heads retain the own-leave batch approval exception.');
+    $draftBatch = $create($employee, ['activity_date' => '2027-02-03','status' => 'Draft']);
+    LvActor($approver);
+    LvReject(fn () => LeaveRequests::ApproveBatch($db, $approver, ['requests' => [$valid,$draftBatch]]), 'Private drafts cannot be approved as a batch.');
+    LvReject(fn () => LeaveRequests::ApproveBatch($db, $approver, ['requests' => [$valid,['log_id' => $mandatory['log_id'],'version' => 2]]]), 'Already approved applications cannot be approved again.');
+    LvReject(fn () => LeaveRequests::ApproveBatch($db, $approver, ['requests' => [$valid,['log_id' => 2147483647,'version' => 1]]]), 'Missing applications reject the entire selection.');
+    $holidayFirst = $create($employee, ['activity_date' => '2027-01-25']);
+    $holidayLater = $create($employee, ['activity_date' => '2027-01-26']);
+    $beforeHoliday = $snapshot([$holidayFirst,$holidayLater]);
+    $db->query("INSERT INTO daily_log_holidays(holiday_date,holiday_name) VALUES('2027-01-26','New batch holiday')");
+    LvActor($approver);
+    LvReject(fn () => LeaveRequests::ApproveBatch($db, $approver, ['requests' => [$holidayFirst,$holidayLater]]), 'A newly configured holiday rejects the whole approval batch.');
+    LvCheck($snapshot([$holidayFirst,$holidayLater]) === $beforeHoliday, 'Working-day validation failure rolls back earlier batch approvals.');
+    $limitItems = [];
+    for ($day = new DateTimeImmutable('2028-03-01');count($limitItems) < 25;$day = $day->modify('+1 day'))
+    {
+        if ((int)$day->format('N') <= 5) { $limitItems[] = $create($employee, ['activity_date' => $day->format('Y-m-d')]); }
+    }
+    LvActor($approver);
+    LvCheck(LeaveRequests::ApproveBatch($db, $approver, ['requests' => $limitItems]) === 25, 'The supported maximum of 25 applications succeeds.');
+    $calendar = LeaveRequests::Calendar($db, $approver, ['month' => '2026-12']);
+    LvCheck($calendar['from'] === '2026-11-29' && $calendar['to'] === '2027-01-02', 'Restored batch support preserves Sunday-first calendar dates.');
     $db->query("UPDATE role_permissions SET is_allowed=FALSE WHERE role_key='section_head' AND module='leaves' AND permission='review'");
     $before = (int)Database::Scalar($db->query("SELECT COUNT(*) FROM daily_logs WHERE entry_kind='leave'"));
     $db->query(str_replace('toolkit', $schema, file_get_contents(__DIR__.'/../database/migration_029_leave_module.sql')));

@@ -153,7 +153,7 @@ class LeaveRequests
         $size = \ListPageSize::Get();
         $pages = max(1, (int)ceil($total / $size));
         $page = min($pages, max(1, $page));
-        $sSql = "SELECT MIN(l.log_id) log_id,u.user_id,a.date_from,a.date_to,MIN(l.activity_date) activity_date,MIN(l.leave_type) leave_type,MIN(l.leave_period) leave_period,SUM(l.duration_hours) duration_hours,MIN(l.status) status,CONCAT_WS(' ',u.first_name,u.middle_name,u.last_name) employee_name".$sql.' GROUP BY a.request_id,u.user_id ORDER BY a.date_from,a.request_id LIMIT '.$size.' OFFSET '.(($page - 1) * $size);
+        $sSql = "SELECT MIN(l.log_id) log_id,MIN(a.version) version,u.user_id,a.date_from,a.date_to,MIN(l.activity_date) activity_date,MIN(l.leave_type) leave_type,MIN(l.leave_period) leave_period,SUM(l.duration_hours) duration_hours,MIN(l.status) status,CONCAT_WS(' ',u.first_name,u.middle_name,u.last_name) employee_name".$sql.' GROUP BY a.request_id,u.user_id ORDER BY a.date_from,a.request_id LIMIT '.$size.' OFFSET '.(($page - 1) * $size);
         $s = $db->query($sSql, $params);
         return ['rows' => $s->getResultArray(),'total' => $total,'page' => $page,'pages' => $pages];
     }
@@ -337,6 +337,78 @@ class LeaveRequests
                 $db->transRollback();
             }
             throw $e;
+        }
+    }
+    public static function ApproveBatch(BaseConnection $db, int $actor, array $data): int
+    {
+        Permissions::Require('leaves', 'review');
+        $requests = $data['requests'] ?? null;
+        if (!is_array($requests) || !array_is_list($requests) || !$requests || count($requests) > 25)
+        {
+            throw new InvalidArgumentException('Select between 1 and 25 pending leave applications.');
+        }
+        $items = [];
+        foreach ($requests as $request)
+        {
+            if (!is_array($request))
+            {
+                throw new InvalidArgumentException('Each selected application needs its ID and version.');
+            }
+            foreach (['log_id','version'] as $field)
+            {
+                $value = $request[$field] ?? null;
+                if ((!is_int($value) && !is_string($value)) || filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false)
+                {
+                    throw new InvalidArgumentException('Each selected application needs a valid ID and version. Refresh the queue.');
+                }
+            }
+            $id = (int)$request['log_id'];
+            if (isset($items[$id]))
+            {
+                throw new InvalidArgumentException('Select each leave application only once.');
+            }
+            $items[$id] = ['log_id' => $id,'version' => (int)$request['version'],'decision' => 'Reviewed'];
+        }
+        ksort($items, SORT_NUMERIC);
+        if (!$db->transBegin())
+        {
+            throw new RuntimeException('Unable to start batch approval.');
+        }
+        try
+        {
+            $ids = array_keys($items);
+            $sql = 'SELECT l.log_id,l.user_id,l.leave_request_id FROM daily_logs l JOIN leave_applications a ON a.request_id=l.leave_request_id
+                WHERE l.entry_kind=\'leave\' AND l.log_id IN('.implode(',', array_fill(0, count($ids), '?')).')';
+            $rows = $db->query($sql, $ids)->getResultArray();
+            if (count($rows) !== count($ids))
+            {
+                throw new OutOfBoundsException('A selected leave application is unavailable. Refresh the queue.');
+            }
+            if (count(array_unique(array_column($rows, 'leave_request_id'))) !== count($rows))
+            {
+                throw new InvalidArgumentException('Select each leave application only once, including multi-day applications.');
+            }
+            // Lock every affected account in one order before reusing individual reviews.
+            $users = array_values(array_unique(array_merge([$actor], array_map('intval', array_column($rows, 'user_id')))));
+            sort($users, SORT_NUMERIC);
+            $db->query('SELECT user_id FROM users WHERE user_id IN('.implode(',', array_fill(0, count($users), '?')).') ORDER BY user_id FOR UPDATE', $users)->getResultArray();
+            foreach ($items as $item)
+            {
+                self::Review($db, $actor, $item);
+            }
+            if (!$db->transStatus() || !$db->transCommit())
+            {
+                throw new RuntimeException('Unable to complete batch approval.');
+            }
+            return count($items);
+        }
+        catch (Throwable $error)
+        {
+            if (Database::InTransaction($db))
+            {
+                $db->transRollback();
+            }
+            throw $error;
         }
     }
     public static function Delete(BaseConnection $db, int $actor, array $data): void

@@ -220,7 +220,7 @@ class Permissions
         {
             return (int)($body['log_id'] ?? 0) > 0 ? 'edit' : 'create';
         }
-        if ($module === 'leaves' && $action === 'review_leave')
+        if ($module === 'leaves' && in_array($action, ['review_leave','approve_leaves'], true))
         {
             return 'review';
         }
