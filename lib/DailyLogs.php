@@ -40,7 +40,7 @@ class DailyLogs
         'SF' => 'Other functions not related to ITG functions such as: FRA meeting, Compliance Advocate Meeting, CIMS Meeting',
         'MR' => "ITMSC Meeting, ManCom Meeting, Board of Directors Presentation, Other Board Committees' presentation",
     ];
-    public const LEAVES = ['VL' => 'Vacation Leave','SL' => 'Sick Leave','ML' => 'Mandatory Leave','EL' => 'Emergency Leave','UT' => 'Undertime'];
+    public const LEAVES = ['VL' => 'Vacation Leave','SL' => 'Sick Leave','ML' => 'Mandatory Leave','EL' => 'Emergency Leave','LWAP' => 'Leave without Pay','UT' => 'Undertime'];
     public const SUMMARY_ACTIVITIES = ['TM','UM','EM','AN','TD','ED','AD','DD','UT','CR','DR','VC','HD','ST','UA','PI','DP','RV','SF','MR'];
     public static function ReportName(string $first, string $middle, string $last): string
     {

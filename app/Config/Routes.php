@@ -165,9 +165,3 @@ $routes->match(['GET', 'POST'], 'modules/account/ui_preferences.php', 'AccountCo
 
 $routes->match(['GET', 'POST'], 'modules/account/experience', 'AccountController::Experience');
 $routes->match(['GET', 'POST'], 'modules/account/experience.php', 'AccountController::Experience');
-
-// Central DB offline report design (clean and legacy URLs).
-$routes->match(['GET', 'POST'], 'modules/centraldb', 'CentraldbController::Index');
-$routes->match(['GET', 'POST'], 'modules/centraldb/index.php', 'CentraldbController::Index');
-$routes->match(['GET', 'POST'], 'modules/centraldb/api', 'CentraldbController::Api');
-$routes->match(['GET', 'POST'], 'modules/centraldb/api.php', 'CentraldbController::Api');

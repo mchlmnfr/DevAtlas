@@ -30,4 +30,5 @@ MigrationRunner::Run($db, __DIR__.'/../database/migration_023_reports_module.sql
 MigrationRunner::Run($db, __DIR__.'/../database/migration_024_weekly_approval_holidays.sql');
 MigrationRunner::Run($db, __DIR__.'/../database/migration_025_wiki_holidays_modules.sql');
 MigrationRunner::Run(Database::GetConnection('app'), __DIR__.'/../database/migration_026_head_reviews_updates.sql');
+MigrationRunner::Run($db, __DIR__.'/../database/migration_20261202_lwap_retire_centraldb.sql');
 echo "Migration 026 applied with Wiki/holiday prerequisites. Head-role self-review and update history are ready.\n";

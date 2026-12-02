@@ -99,7 +99,7 @@ $token = CsrfToken();
                     </div>
 
                     <?php endif; ?>
-                    <?php if (Permissions::Can('datadict') || Permissions::Can('diagrams') || Permissions::Can('dataconversion') || Permissions::Can('centraldb')): ?>
+                    <?php if (Permissions::Can('datadict') || Permissions::Can('diagrams') || Permissions::Can('dataconversion')): ?>
                     <div class="nav-section">
                         <div class="nav-heading">Data Management</div>
                         <?php if (Permissions::Can('datadict')): ?>
@@ -110,10 +110,6 @@ $token = CsrfToken();
                         <?php if (Permissions::Can('diagrams')): ?>
                         <a href="<?= H(RouteUrls::Url(APP_BASE_URL . '/modules/diagrams/index.php')) ?>" class="<?= $activeNav === 'diagrams' ? 'active' : '' ?>"><span class="nav-icon"><?= UiIcon('workflow') ?></span><span class="nav-label">ERD Generator</span></a>
 
-                        <?php endif; ?>
-
-                        <?php if (Permissions::Can('centraldb')): ?>
-                        <a href="<?= H(RouteUrls::Url(APP_BASE_URL . '/modules/centraldb/index.php')) ?>" class="<?= $activeNav === 'centraldb' ? 'active' : '' ?>"><span class="nav-icon"><?= UiIcon('database') ?></span><span class="nav-label">Central DB</span></a>
                         <?php endif; ?>
 
                         <?php if (Permissions::Can('dataconversion')): ?>

@@ -183,7 +183,7 @@
                         required
                     >
 
-                        <?php foreach (['VL' => 'Vacation Leave','SL' => 'Sick Leave','ML' => 'Mandatory Leave','EL' => 'Emergency Leave','UT' => 'Undertime'] as $code => $label): ?>
+                        <?php foreach (['VL' => 'Vacation Leave','SL' => 'Sick Leave','ML' => 'Mandatory Leave','EL' => 'Emergency Leave','LWAP' => 'Leave without Pay','UT' => 'Undertime'] as $code => $label): ?>
                         <option value="<?= $code ?>"><?= H($code.' — '.$label) ?></option>
 
                         <?php endforeach; ?>
