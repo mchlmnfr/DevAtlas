@@ -1,0 +1,12 @@
+{
+  "lib/Permissions.php": [
+    "        if ($module === 'centraldb')\n        {\n            return match ($action)\n            {\n                'save_draft' => (int)($body['draft_id'] ?? 0) > 0 ? 'edit' : 'create',\n                'validate_report', 'lookup_report', 'excel_template', 'preview_excel' => 'view',\n                'approve_commit', 'import_result' => 'review',\n                'generate_sql', 'export_snapshot', 'download' => 'export',\n                default => 'view'\n            };\n        }\n",
+    "        if ($module === 'centraldb')\n        {\n            return match ($action)\n            {\n                'save_draft' => (int)($body['draft_id'] ?? 0) > 0 ? 'edit' : 'create',\n                'validate_report' => 'view',\n                'approve_commit', 'import_result' => 'review',\n                'generate_sql', 'export_snapshot', 'download' => 'export',\n                default => 'view'\n            };\n        }\n"
+  ],
+  "lib/Audit.php": [
+    "        if (self::$context['module'] === 'centraldb')\n        {\n            foreach (['export_id','approval_id','request_id'] as $key)\n            {\n                if (is_string($data[$key] ?? null) && preg_match('/^[0-9a-f-]{36}$/D', $data[$key])) self::$context['details'][$key] = $data[$key];\n            }\n        }\n"
+  ],
+  "app/Views/layouts/header.php": [
+    "                        <?php if (Permissions::Can('centraldb')): ?>\n                        <a href=\"<?= H(RouteUrls::Url(APP_BASE_URL . '/modules/centraldb/index.php')) ?>\" class=\"<?= $activeNav === 'centraldb' ? 'active' : '' ?>\"><span class=\"nav-icon\"><?= UiIcon('database') ?></span><span class=\"nav-label\">Central DB</span></a>\n                        <?php endif; ?>\n\n"
+  ]
+}

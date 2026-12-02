@@ -23,4 +23,5 @@ set_exception_handler(static function (Throwable $e): void
 MigrationRunner::Run(Database::GetConnection('app'), __DIR__.'/../database/migration_029_leave_module.sql');
 MigrationRunner::Run(Database::GetConnection('app'), __DIR__.'/../database/migration_030_leave_ranges.sql');
 MigrationRunner::Run(Database::GetConnection('app'), __DIR__.'/../database/migration_031_user_birthdays.sql');
+MigrationRunner::Run(Database::GetConnection('app'), __DIR__.'/../database/migration_20261202_lwap_retire_centraldb.sql');
 echo "Migrations 029-031 applied. Leave ranges, section approvals and calendar birthdays are ready.\n";

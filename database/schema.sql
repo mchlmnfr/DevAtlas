@@ -963,7 +963,7 @@ CREATE TABLE IF NOT EXISTS daily_logs (
     planned_task TEXT NOT NULL DEFAULT '',
     actual_activity TEXT NOT NULL DEFAULT '',
     duration_hours NUMERIC(5,2) NOT NULL DEFAULT 0 CHECK (duration_hours BETWEEN 0 AND 24),
-    leave_type VARCHAR(2) CHECK (leave_type IN ('VL','SL','ML','EL','UT')),
+    leave_type VARCHAR(4) CHECK (leave_type IN ('VL','SL','ML','EL','UT','LWAP')),
     leave_period VARCHAR(5) CHECK (leave_period IN ('AM','PM','WHOLE')),
     remarks TEXT NOT NULL DEFAULT '',
     status VARCHAR(10) NOT NULL DEFAULT 'Draft' CHECK (status IN ('Draft','Submitted','Reviewed','Returned')),

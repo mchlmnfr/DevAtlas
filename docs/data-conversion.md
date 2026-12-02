@@ -26,15 +26,17 @@ The module accepts up to 25 MB per file and shows the effective PHP upload limit
 
 Upload UTF-8 CSV or `.xlsx` for `central_db.dbo.consol_data`. Download the CSV template from the module for an example with fictional data.
 
-- Required headers: `ReportCode`, `ReportName`.
+- Required header: `ReportName`. `ReportCode` may be omitted entirely or left blank. The CSV template has no ReportCode column.
 - Optional headers: `SMFCode`, `Recipient`, `Department`, `GroupCode`, `Frequency`, `Schedule`, `Fields`, `SourceSystem`, `Remarks`.
 - The workbook's aliases, including `Report_Code`, `SMF Numbers`, `Data Extract Files (name of report)`, `Group` and `Source`, map to the database column names.
-- `ReportCode` must match `RPT-0000-000`. Duplicate codes in the selected source records are rejected. `ReportName` is limited to 500 characters and the supplied optional column lengths are checked.
-- Input `TableName` and `InsertedAt` values are excluded. `TableName` is derived from ReportCode (`RPT-2026-001` → `rpt_2026_001`); InsertedAt uses the destination default.
+- When supplied, `ReportCode` must match `RPT-0000-000`. Duplicate nonblank codes in the selected source records are rejected; multiple blank codes are allowed. `ReportName` is limited to 500 characters and the supplied optional column lengths are checked.
+- Input `TableName` and `InsertedAt` values are excluded. For code-free rows, both ReportCode and TableName are omitted from the INSERT: the existing SQL Server automatic-code trigger assigns them. The preview shows “Assigned in SQL Server.” For supplied codes, TableName is derived (`RPT-2026-001` → `rpt_2026_001`); InsertedAt uses the destination default.
 - Excel defaults to all report worksheets, excluding `Summary Count Per Dept`. After validation, choose one report worksheet or all report worksheets.
-- The download uses SQL Server 2012-compatible transactions and one INSERT per record. At execution time, existing ReportCode **or** TableName values are skipped, with inserted and skipped counts returned.
+- The download uses SQL Server 2012-compatible transactions and one INSERT per record. Supplied-code rows skip an existing ReportCode **or** TableName. Code-free rows skip identical metadata across SMFCode, ReportName, Recipient, Department, GroupCode, Frequency, Schedule, Fields, SourceSystem and Remarks, with NULL-safe comparison under the destination collation. Matching only the name is insufficient; changed metadata inserts a new report, not an update. Repeated identical code-free records in the same file are also skipped.
 
-The existing SQL Server trigger must honor explicitly supplied ReportCode values. The generated script retains that note and does not disable or alter triggers, create tables or modify the destination schema. Destination unique constraints remain the final duplicate safeguard.
+Code-free rows require an enabled **INSTEAD OF INSERT** automatic-code trigger on `dbo.consol_data`, which must preserve the uploaded metadata and assign a valid ReportCode and mapped TableName. The script checks for an enabled INSERT trigger before writing, then verifies each inserted row and its assigned identifiers; an unrelated trigger cannot pass the post-insert checks without producing the expected row. Supplied codes must be honored by the existing trigger. Missing triggers, failed allocation or invalid mappings cause the transaction to roll back. No trigger name is assumed, and no triggers, tables or schemas are created or altered. No identifier is allocated in DevAtlas and no registration procedure is called.
+
+Run the downloaded script in a fresh SSMS session with SQLCMD mode off, using an account permitted to insert and inspect the trigger metadata. Successful execution commits the import, then returns inserted/skipped counts and assigned identifiers for inserted records; skipped rows have no asserted identity. The converter does not execute or confirm SQL Server registration. Review the script before execution. SQLCMD command lines and standalone GO lines inside metadata are rejected; ordinary embedded line breaks are preserved.
 
 ### Existing SQL Server table
 
@@ -54,31 +56,20 @@ Sources and generated SQL stay under private `writable/data-conversion/<random-j
 
 DevAtlas generates the script for you to review and run in SQL Server. Conversion does not connect to the destination database or execute generated SQL.
 
-## What's New
+## Optional ReportCode update — 2026-12-02.36
 
-`docs/releases.json` adds **2026-11-10.22 — Data Management: Data Conversion**, preserving earlier release entries, including the leave and daily-log patches.
+For an existing Data Conversion installation, extract the affected-files ZIP into a separate folder, open PowerShell in that extracted folder, and run:
 
-## Patch files
-
-```text
-app/Config/Routes.php
-app/Controllers/DataconversionController.php
-app/Views/dataconversion/index.php
-app/Views/layouts/header.php
-assets/css/data-conversion.css
-assets/js/data-conversion.js
-bin/install-data-conversion.php
-database/migration_20261110_data_conversion.sql
-docs/data-conversion.md
-docs/releases.json
-lib/Audit.php
-lib/DataConversion.php
-lib/DataConversion/consol.php
-lib/DataConversion/lib.php
-lib/DataConversion/xlsx.php
-lib/Permissions.php
-modules/dataconversion/api.php
-modules/dataconversion/index.php
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\bin\Update-DataConversion.ps1 -ProjectPath 'C:\wamp64\www\AnalystToolkit' -PatchPath (Get-Location).Path
 ```
 
-The shared files (`Routes.php`, layout header, Audit, Permissions and release history) extend the repository version. If you have additional local edits in those same files, merge the corresponding changes instead of replacing those local edits. The accompanying unified diff makes these additions reviewable.
+If PHP is not discovered on PATH or in WAMP, add `-PhpPath 'C:\wamp64\bin\php\<your-version>\php.exe'` using the actual installed path. The updater validates PHP syntax before applying files, backs up replaced files under private `writable/backups`, merges this release into the existing flat release history and restores replaced files if copying fails. It preserves other module assets and requires no database migration. Run it from the extracted patch folder, not the application root. Restart Apache through WAMP and press Ctrl+F5 afterward.
+
+Changed application files: `app/Controllers/DataconversionController.php`, `app/Views/dataconversion/index.php`, `assets/js/data-conversion.js`, `lib/DataConversion.php`, `lib/DataConversion/consol.php`, `lib/DataConversion/lib.php`, this document and the new What's New entry. The ZIP includes the updater, its release payload and regression tests. Existing generic conversion is unchanged. The retired Central DB module remains removed; report consolidation is part of Data Conversion.
+
+## Regression checks
+
+Run `php tests/data-conversion.php` with PHP 8.1+, zip, XMLReader and SimpleXML. This exercises CSV/XLSX parsing and SQL-generation contracts without contacting SQL Server. `tests/data-conversion-browser.py` uses Playwright and a disposable DevAtlas fixture with the synthetic analyst account; configure `DATA_CONVERSION_TEST_BASE`. `tests/data-conversion-installer.py` exercises the PowerShell updater with temporary project copies. Configure `DATA_CONVERSION_TEST_PWSH` and `DATA_CONVERSION_TEST_PHP` when executables are not on PATH.
+
+The generated script was not executed against a live SQL Server in these offline checks. The destination's actual trigger implementation remains an execution prerequisite.

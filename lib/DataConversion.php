@@ -143,14 +143,20 @@ final class DataConversion
         $preview = [];
         foreach ($spec['preview'] as $row) {
             $out = [];
-            foreach ($columns as $column) $out[] = mb_strimwidth((string)($row[$column] ?? ''), 0, 500, '…', 'UTF-8');
+            foreach ($columns as $column) {
+                $assignedByTrigger = $job['mode'] === 'consol'
+                    && in_array($column, ['ReportCode', 'TableName'], true)
+                    && ($row[$column] ?? null) === null;
+                $out[] = $assignedByTrigger ? 'Assigned in SQL Server'
+                    : mb_strimwidth((string)($row[$column] ?? ''), 0, 500, '…', 'UTF-8');
+            }
             $preview[] = $out;
         }
         if ($job['extension'] === 'xlsx' && !rename($file, $dir . '/normalized.csv'))
             throw new RuntimeException('Cannot save the validated worksheet.');
         $job['summary'] = ['job_id' => $job['id'], 'mode' => $job['mode'], 'filename' => $job['filename'],
             'destination' => ($job['mode'] === 'consol' ? 'central_db.' : '') . implode('.', $job['table']),
-            'rows' => $spec['rows'], 'columns' => $columns, 'preview' => $preview, 'ignored' => $spec['ignored'],
+            'rows' => $spec['rows'], 'generated_code_rows' => $spec['generated_code_rows'] ?? 0, 'columns' => $columns, 'preview' => $preview, 'ignored' => $spec['ignored'],
             'schema_checked' => $job['schema'], 'sheets' => array_values(array_filter($job['sheets'], static fn ($sheet) => $sheet !== 'Summary Count Per Dept')),
             'sheet' => $job['sheet'], 'expires_at' => gmdate('c', $job['created'] + self::TTL)];
         return $job;

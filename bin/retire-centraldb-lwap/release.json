@@ -1,0 +1,12 @@
+{
+  "id": "2026-12-02.35",
+  "order": 35,
+  "date": "2026-12-02",
+  "title": "Central DB retired and LWAP leave added",
+  "changes": [
+    "Removed the Central DB module, navigation, routes, active role capability and installer implementation. Stored PostgreSQL draft/export evidence and historical audit records are retained; no SQL Server changes are performed.",
+    "Added LWAP \u2014 Leave without Pay to the leave catalog and filing selector. It uses the existing half-day/whole-day, date-range, calendar and approval workflow.",
+    "Expanded leave-code storage when needed and extended existing leave-type checks to accept LWAP while preserving custom codes and cross-field date/hour validation. Existing applications and approvals are retained.",
+    "The updater removes only listed Central DB files after backup and adds LWAP in place. Installed calendar layouts, employee approval trees, batch approval code and custom leave options are preserved."
+  ]
+}

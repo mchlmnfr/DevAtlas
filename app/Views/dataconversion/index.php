@@ -43,7 +43,7 @@ $canExport = Permissions::Can('dataconversion', 'export');
                             <div class="form-row"><label for="conversionTable">Destination table</label><input id="conversionTable" name="table" value="dbo.ReportData" maxlength="257" placeholder="dbo.ReportData"><p class="hint">Run the generated script in the database containing this table.</p></div>
                             <div class="form-row"><label for="conversionSchema">Schema snapshot <span class="dc-optional">optional</span></label><input id="conversionSchema" name="schema" type="file" accept=".csv"><p class="hint">CSV headers: TableSchema, TableName, ColumnName, IsIdentity, IsComputed.</p></div>
                         </div>
-                        <p id="conversionReportHelp" class="dc-inline-note">Required: ReportCode and ReportName. TableName is derived from ReportCode; InsertedAt uses the database default.</p>
+                        <p id="conversionReportHelp" class="dc-inline-note">Required: ReportName. ReportCode is optional; SQL Server assigns missing codes when the script runs. TableName and InsertedAt are managed by SQL Server.</p>
                         <button class="btn btn-primary dc-validate" type="submit" id="conversionValidate">Validate &amp; preview</button>
                     </fieldset>
                 </form>
