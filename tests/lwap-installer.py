@@ -40,6 +40,7 @@ with tempfile.TemporaryDirectory(prefix='lwap-installer-') as folder:
         f=p/name;f.write_text(f.read_text().replace("'UT' => 'Undertime'","'UT' => 'Undertime','BL' => 'Birthday Leave'"))
     r=run(p);check(r.returncode==0,'Updater applies to the installed module with employee-tree customizations: '+r.stderr[-1500:])
     check(all(not (p/n).exists() for n in removed),'Only listed Central DB implementation files are removed')
+    check(not (p/'modules/centraldb').exists(),'Empty retired module directory is removed for Apache route fallback')
     check(all("'LWAP' => 'Leave without Pay'" in (p/n).read_text() and "'BL' => 'Birthday Leave'" in (p/n).read_text() for n in ['lib/DailyLogs.php','app/Views/leaves/index.php']),'LWAP added while custom Birthday Leave survives')
     check(all((p/n).read_bytes()==b for n,b in keep.items()),'Calendar, approvals JavaScript, tree helper and controller preserved byte-for-byte')
     check(all('centraldb' not in (p/n).read_text().lower() for n in ['app/Config/Routes.php','lib/Permissions.php','lib/Audit.php','app/Views/layouts/header.php']),'No active route, permission or navigation references remain')

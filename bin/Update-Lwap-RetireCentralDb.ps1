@@ -77,6 +77,11 @@ try {
         if($pending.Contains($name)) { [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $file));Copy-Item -LiteralPath (Join-Path $stage $name) -Destination $file -Force }
         else {Remove-Item -LiteralPath $file -Force}
     }
+    # Empty physical module folders must not intercept Apache's route fallback.
+    foreach($name in @('modules/centraldb','app/Views/centraldb','database/central_db','bin/centraldb-patch')) {
+        $folder=Target $name
+        if((Test-Path -LiteralPath $folder -PathType Container) -and @(Get-ChildItem -LiteralPath $folder -Force).Count -eq 0) {Remove-Item -LiteralPath $folder -Force}
+    }
     if(!$SkipMigration) { & $PhpPath (Target 'bin/install-lwap-retire-centraldb.php');if($LASTEXITCODE -ne 0){throw 'Migration failed; application files will be restored.'} }
 } catch {
     foreach($name in $changed) {
