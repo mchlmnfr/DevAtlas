@@ -45,7 +45,7 @@ class DataconversionController extends BaseController
         try {
             if ($action === 'state') JsonResponse(['job' => DataConversion::State()]);
             if ($action === 'template') {
-                $csv = "ReportCode,SMFCode,ReportName,Recipient,Department,GroupCode,Frequency,Schedule,Fields,SourceSystem,Remarks\r\nRPT-2026-001,,Example report,,Example department,,Daily,09:00,Example field,Example system,Replace this sample row\r\n";
+                $csv = "SMFCode,ReportName,Recipient,Department,GroupCode,Frequency,Schedule,Fields,SourceSystem,Remarks\r\n,Example report,,Example department,,Daily,09:00,Example field,Example system,Replace this sample row\r\n";
                 return $this->response->download('consol_data_template.csv', $csv)->setContentType('text/csv');
             }
             if ($action === 'schema_query') {

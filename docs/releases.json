@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-02.36",
+    "order": 36,
+    "date": "2026-12-02",
+    "title": "Report consolidation without Excel ReportCode",
+    "changes": [
+      "Report consolidation now accepts Excel and CSV files containing ReportName without a ReportCode header. Blank ReportCode cells are also supported; valid supplied codes continue to work.",
+      "Missing ReportCode and TableName values are assigned by the existing SQL Server automatic-code trigger when an administrator runs the downloaded script. Preview and template explain this behavior.",
+      "Generated scripts retain single-row inserts, check for the required trigger, verify assigned identifiers and roll back on failures. Identical code-free metadata is skipped; existing reports are never updated.",
+      "Updated upload guidance and the CSV template. Generic table conversion and other modules are unchanged; no PostgreSQL migration, live MSSQL connection or Central DB module is required."
+    ]
+  },
+  {
     "id": "2026-12-02.35",
     "order": 35,
     "date": "2026-12-02",

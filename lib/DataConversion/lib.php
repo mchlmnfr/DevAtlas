@@ -178,7 +178,7 @@ function departmentWorkbookToCsv(string $xlsxFile, string $selectedSheet, string
                         if (isset($map[$col])) throw new RuntimeException('Duplicate header ' . $col . ' in ' . $name);
                         $map[$col] = $ix;
                     }
-                    if (!isset($map['ReportCode'], $map['ReportName'])) throw new RuntimeException('Missing required report headers in ' . $name);
+                    if (!isset($map['ReportName'])) throw new RuntimeException('Missing required report headers in ' . $name);
                     continue;
                 }
                 $out = [];

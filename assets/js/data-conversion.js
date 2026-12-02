@@ -78,9 +78,9 @@
         selector.value = job.sheet;
         byId('conversionSheetRow').hidden = !job.sheets.length;
         const notes = job.mode === 'consol' ? [
-            'TableName is derived from ReportCode. InsertedAt is supplied by the destination database default.',
-            'One row per INSERT. Existing ReportCode or TableName values are skipped when the script runs.',
-            'The destination trigger must honor the supplied ReportCode. The generated script does not change triggers.'
+            'ReportCode is optional. Missing codes and table names are assigned by the existing SQL Server trigger when the script runs.',
+            'One row per INSERT. Supplied codes are checked for existing code/table names; code-free rows skip identical report metadata.',
+            'Code-free rows require an enabled INSTEAD OF INSERT automatic-code trigger. Generated SQL checks the returned code and table mapping without changing triggers.'
         ] : [
             'Blank values become NULL. ReportCode and TableName input columns are excluded as system-managed fields.',
             job.schema_checked ? 'Column names and identity/computed flags were checked against your schema snapshot. SQL Server validates destination data types when the script runs.' : 'No schema snapshot provided. Check destination column names and data types before running the script.',
