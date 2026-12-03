@@ -99,7 +99,7 @@ $token = CsrfToken();
                     </div>
 
                     <?php endif; ?>
-                    <?php if (Permissions::Can('datadict') || Permissions::Can('diagrams') || Permissions::Can('dataconversion')): ?>
+                    <?php if (Permissions::Can('datadict') || Permissions::Can('diagrams') || Permissions::Can('dataconversion') || Permissions::Can('centraldbstudio')): ?>
                     <div class="nav-section">
                         <div class="nav-heading">Data Management</div>
                         <?php if (Permissions::Can('datadict')): ?>
@@ -112,6 +112,9 @@ $token = CsrfToken();
 
                         <?php endif; ?>
 
+                        <?php if (Permissions::Can('centraldbstudio')): ?>
+                        <a href="<?= H(RouteUrls::Url(APP_BASE_URL . '/modules/centraldbstudio/index.php')) ?>" class="<?= $activeNav === 'centraldbstudio' ? 'active' : '' ?>"><span class="nav-icon"><?= UiIcon('database') ?></span><span class="nav-label">Central DB Studio</span></a>
+                        <?php endif; ?>
                         <?php if (Permissions::Can('dataconversion')): ?>
                         <a href="<?= H(RouteUrls::Url(APP_BASE_URL . '/modules/dataconversion/index.php')) ?>" class="<?= $activeNav === 'dataconversion' ? 'active' : '' ?>"><span class="nav-icon"><?= UiIcon('database') ?></span><span class="nav-label">Data Conversion</span></a>
                         <?php endif; ?>

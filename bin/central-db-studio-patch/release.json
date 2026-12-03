@@ -1,0 +1,13 @@
+{
+  "id": "2026-12-03.37",
+  "order": 37,
+  "date": "2026-12-03",
+  "title": "Central DB Studio — offline metadata exchange",
+  "changes": [
+    "Added Central DB Studio under Data Management: snapshot import and activation, report inventory, source registry, guided Report Designer, mapping review and SQL export history.",
+    "Validated metadata snapshots remain separate from versioned PostgreSQL drafts. Environment labels and capture dates remain visible; historical activation requires explicit confirmation.",
+    "Design existing report definitions manually or preview optional Excel/CSV input. SQL Server assigns all permanent registry identifiers; DevAtlas generates SQL Server 2012-compatible scripts from the approved V1 engine.",
+    "Exports default to rollback-only testing. Commit exports require approval of the exact version and snapshot plus explicit COMMIT confirmation; draft or snapshot changes invalidate that approval.",
+    "Track exported SQL, manually reported execution and fresh-snapshot observations separately. No live SQL Server connection, physical schema synchronization or automatic registration is performed. Existing Data Conversion and employee Reports remain available."
+  ]
+}

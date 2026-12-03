@@ -31,7 +31,7 @@ class Permissions
             'teammonitoring' => ['view'],'dailylogs' => ['view','create','edit','delete'],'leaves' => ['view','create','edit','delete','review'],'reviewlogs' => ['view','review'],'reports' => ['view','export'],
             'applications' => ['view','create','edit','delete'],'organization' => ['view','create','edit','delete'],
             'usermgmt' => ['view','create','edit','delete','support'],'settings' => ['view','edit'],'logs' => ['view','edit','delete','export'],'audit' => ['view','export'],
-            'dataconversion' => ['view','create','export'],'datadict' => ['view','create','edit','delete','export'],'diagrams' => ['view','create','edit','delete','export'],
+            'centraldbstudio' => ['view','create','edit','export','review'],'dataconversion' => ['view','create','export'],'datadict' => ['view','create','edit','delete','export'],'diagrams' => ['view','create','edit','delete','export'],
             'requirements' => ['view','create','edit','delete','export'],'bookmarks' => ['view','create','edit','delete'],'directory' => ['view','create','edit','delete'],
             'servers' => ['view','create','edit','delete','export','credentials'],'codereview' => ['view','create','edit','export','review'],'proginventory' => ['view','export']];
     }
@@ -187,6 +187,18 @@ class Permissions
     }
     public static function Operation(string $module, string $file, string $action, string $method, array $body = []): string
     {
+        if ($module === 'centraldbstudio')
+        {
+            return match ($action)
+            {
+                'import_snapshot', 'definition_import' => 'create',
+                'save_draft' => empty($body['id']) ? 'create' : 'edit',
+                'activate_snapshot', 'approve', 'receipt', 'reconcile' => 'review',
+                'export', 'download', 'export_query', 'review_query' => 'export',
+                'create_environment' => 'admin',
+                default => 'view'
+            };
+        }
         if ($module === 'dataconversion')
         {
             return match ($action)
