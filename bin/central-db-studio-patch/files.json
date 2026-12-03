@@ -1,0 +1,74 @@
+[
+  {
+    "path": "lib/CentralDbStudio.php",
+    "sha256": "89ad27862414854bc245bdeced03796e57effb48489601db4b977d06ddc14f44"
+  },
+  {
+    "path": "app/Controllers/CentraldbstudioController.php",
+    "sha256": "b75131970f80d107a0b779d93b4f2885f55e4ae7e6d55cf59ea4a059d5f8ca67"
+  },
+  {
+    "path": "app/Views/centraldbstudio/index.php",
+    "sha256": "f4017ec0c4624dbc20e72d6035e2c8d7800674137340fc01492a774eba4463e7"
+  },
+  {
+    "path": "assets/js/central-db-studio.js",
+    "sha256": "5783abc9068387fdf47ccd183b7f8764b7dd7b291916e016b844a7b951d1b853"
+  },
+  {
+    "path": "assets/css/central-db-studio.css",
+    "sha256": "ae225d73bb3521de5740362234c14bf707047f972d1f0066d198a1436f3553ac"
+  },
+  {
+    "path": "bin/install-central-db-studio.php",
+    "sha256": "040331773e719be3d850f47a5ef44ab24bf109e48f05ca813adabe7450a30671"
+  },
+  {
+    "path": "database/migration_20261203_central_db_studio.sql",
+    "sha256": "3a6237a93594e7eeea9e102454c7b6afdf79dea7340c14544baacc0570269a06"
+  },
+  {
+    "path": "docs/central-db-studio.md",
+    "sha256": "f1aba4a6e29e13dc5eb9523ccde42f9d167d710ed1e5678e650cdfd513bf1af1"
+  },
+  {
+    "path": "lib/CentralDbStudio/Definition.php",
+    "sha256": "5b52191cf17dc99ca0867ebaf46b1c2ada7a75f9dd87a741fed68f9411c7b48c"
+  },
+  {
+    "path": "lib/CentralDbStudio/DefinitionImport.php",
+    "sha256": "d0c15f4354b1c667e80ed4f2febe242a11819e4ebf4d2830d15e385236212e72"
+  },
+  {
+    "path": "lib/CentralDbStudio/Integration.php",
+    "sha256": "31d584a504a8564908865d937393a04cc7f7f9aca122e8fb7b96a6711f27c76b"
+  },
+  {
+    "path": "lib/CentralDbStudio/Reconciler.php",
+    "sha256": "925f6ba5d09842e1e5d19f0bc9e85121a9071f1e91908e5d272c30b146421a78"
+  },
+  {
+    "path": "lib/CentralDbStudio/SnapshotImporter.php",
+    "sha256": "5bc079736224807872f57a5f0bdfe2de80c9e33783b51be77985760f0ca45a66"
+  },
+  {
+    "path": "lib/CentralDbStudio/SqlGenerator.php",
+    "sha256": "def942ffec06058f4a781eee261a8ac6b2a86ae7af812fb9dbada68081ab405a"
+  },
+  {
+    "path": "lib/CentralDbStudio/Studio.php",
+    "sha256": "6774b3678ec8930a38e2c8eab1c0f3d739243abd6f4d5a6cf952081835128bd1"
+  },
+  {
+    "path": "database/central-db-studio/export-metadata.sql",
+    "sha256": "f4077424f6e2e7c794087a37f97bab7f9ad18c4ead7f553e4ffaba53969a0fac"
+  },
+  {
+    "path": "database/central-db-studio/register-definition.sql",
+    "sha256": "2a5ab21cd035fd7aa4eaf2197dc6d894d781441067e80aa6d1499d8ee4afe47b"
+  },
+  {
+    "path": "database/central-db-studio/review-metadata.sql",
+    "sha256": "10e436e1247e177546bdd0c1a99974899ccfac1e03e7ea8c6578e247e5b8ef13"
+  }
+]

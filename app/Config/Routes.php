@@ -165,3 +165,9 @@ $routes->match(['GET', 'POST'], 'modules/account/ui_preferences.php', 'AccountCo
 
 $routes->match(['GET', 'POST'], 'modules/account/experience', 'AccountController::Experience');
 $routes->match(['GET', 'POST'], 'modules/account/experience.php', 'AccountController::Experience');
+
+// Data Management / Central DB Studio offline exchange.
+$routes->match(['GET', 'POST'], 'modules/centraldbstudio', 'CentraldbstudioController::Index');
+$routes->match(['GET', 'POST'], 'modules/centraldbstudio/index.php', 'CentraldbstudioController::Index');
+$routes->match(['GET', 'POST'], 'modules/centraldbstudio/api', 'CentraldbstudioController::Api');
+$routes->match(['GET', 'POST'], 'modules/centraldbstudio/api.php', 'CentraldbstudioController::Api');

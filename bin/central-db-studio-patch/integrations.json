@@ -1,0 +1,43 @@
+[
+  {
+    "file": "app/Config/Routes.php",
+    "strategy": "append",
+    "marker": "// Data Management / Central DB Studio offline exchange.",
+    "addition": "// Data Management / Central DB Studio offline exchange.\n$routes->match(['GET', 'POST'], 'modules/centraldbstudio', 'CentraldbstudioController::Index');\n$routes->match(['GET', 'POST'], 'modules/centraldbstudio/index.php', 'CentraldbstudioController::Index');\n$routes->match(['GET', 'POST'], 'modules/centraldbstudio/api', 'CentraldbstudioController::Api');\n$routes->match(['GET', 'POST'], 'modules/centraldbstudio/api.php', 'CentraldbstudioController::Api');\n"
+  },
+  {
+    "file": "lib/Permissions.php",
+    "strategy": "prepend",
+    "anchor": "'dataconversion' => ['view','create','export'],",
+    "marker": "'centraldbstudio' => [",
+    "addition": "'centraldbstudio' => ['view','create','edit','export','review'],"
+  },
+  {
+    "file": "lib/Permissions.php",
+    "strategy": "prepend",
+    "anchor": "        if ($module === 'dataconversion')\n",
+    "marker": "if ($module === 'centraldbstudio')",
+    "addition": "        if ($module === 'centraldbstudio')\n        {\n            return match ($action)\n            {\n                'import_snapshot', 'definition_import' => 'create',\n                'save_draft' => empty($body['id']) ? 'create' : 'edit',\n                'activate_snapshot', 'approve', 'receipt', 'reconcile' => 'review',\n                'export', 'download', 'export_query', 'review_query' => 'export',\n                'create_environment' => 'admin',\n                default => 'view'\n            };\n        }\n"
+  },
+  {
+    "file": "lib/Audit.php",
+    "strategy": "prepend",
+    "anchor": "'dataconversion' => 'Data Conversion'",
+    "marker": "'centraldbstudio' => 'Central DB Studio'",
+    "addition": "'centraldbstudio' => 'Central DB Studio',"
+  },
+  {
+    "file": "app/Views/layouts/header.php",
+    "strategy": "replace",
+    "anchor": "Permissions::Can('datadict') || Permissions::Can('diagrams') || Permissions::Can('dataconversion'))",
+    "marker": "Permissions::Can('dataconversion') || Permissions::Can('centraldbstudio'))",
+    "addition": "Permissions::Can('datadict') || Permissions::Can('diagrams') || Permissions::Can('dataconversion') || Permissions::Can('centraldbstudio'))"
+  },
+  {
+    "file": "app/Views/layouts/header.php",
+    "strategy": "prepend",
+    "anchor": "                        <?php if (Permissions::Can('dataconversion')): ?>",
+    "marker": "/modules/centraldbstudio/index.php",
+    "addition": "                        <?php if (Permissions::Can('centraldbstudio')): ?>\n                        <a href=\"<?= H(RouteUrls::Url(APP_BASE_URL . '/modules/centraldbstudio/index.php')) ?>\" class=\"<?= $activeNav === 'centraldbstudio' ? 'active' : '' ?>\"><span class=\"nav-icon\"><?= UiIcon('database') ?></span><span class=\"nav-label\">Central DB Studio</span></a>\n                        <?php endif; ?>\n"
+  }
+]
